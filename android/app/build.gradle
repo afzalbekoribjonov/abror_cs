@@ -1,0 +1,50 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+    id "com.google.gms.google-services"
+}
+
+android {
+    namespace = "com.abror.mobile"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_1_8
+    }
+
+    defaultConfig {
+        applicationId = "com.abror.mobile"
+        // Android 6.0 (API 23) - mumkin bo'lgan eng past versiya: Firebase
+        // Auth kutubxonasining o'zi (firebase-auth 23.x) 23 dan pastini
+        // qo'llab-quvvatlamaydi. Faol telefonlarning deyarli hammasi shu.
+        minSdk = 23
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // Ilova Play Market'ga yuklanmaydi - APK Telegram orqali
+            // tarqatiladi. Android imzosiz APK'ni o'rnatmaydi, shu sabab
+            // release ham standart debug kaliti bilan imzolanadi.
+            //
+            // MUHIM: yangilanishlar har doim SHU kompyuterda yig'ilishi
+            // kerak (kalit: %USERPROFILE%\.android\debug.keystore). Boshqa
+            // kalit bilan yig'ilgan APK eski ilova ustiga o'rnatilmaydi.
+            signingConfig = signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}

@@ -1,0 +1,18 @@
+# Matn fayllari repozitoriyda LF bilan saqlanadi.
+* text=auto
+
+# Render (Linux) da ishga tushadigan skriptlar - Windows'da ham LF bo'lib
+# qolishi SHART, aks holda bash ularni o'qiy olmaydi.
+*.sh   text eol=lf
+*.mjs  text eol=lf
+gradlew text eol=lf
+
+# Windows skriptlari.
+*.bat  text eol=crlf
+
+# Rasmlar va boshqa ikkilik fayllar o'zgartirilmaydi.
+*.png  binary
+*.jpg  binary
+*.webp binary
+*.mp3  binary
+*.jar  binary

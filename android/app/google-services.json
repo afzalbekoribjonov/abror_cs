@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "235792785509",
+    "firebase_url": "https://abror-f10d9-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "abror-f10d9",
+    "storage_bucket": "abror-f10d9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:235792785509:android:8cba86c81537684d23668c",
+        "android_client_info": {
+          "package_name": "com.abror.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAMrfgmB6rCh40_la8GIjIdF_XbfvOkR4E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
