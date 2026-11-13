@@ -181,23 +181,24 @@ void main() {
   });
 
   group('xizmat holati nomi', () {
-    test('boshlanmagan xizmat - "Yuvishda"', () {
+    test('yuvish bosqichi doim "Yuvishda" - o\'lchangan bo\'lsa ham', () {
       final order = _order([_item('A')]);
       expect(itemStatusLabel(order.items.single), 'Yuvishda');
-      expect(order.items.single.canStartWash, isTrue);
     });
 
-    test('boshlangan xizmat - "Yuvilmoqda"', () {
+    test('eski "boshlangan" yozuv ham "Yuvishda"', () {
       final order = _order([_item('A', started: true)]);
-      expect(itemStatusLabel(order.items.single), 'Yuvilmoqda');
-      expect(order.items.single.canStartWash, isFalse);
+      expect(itemStatusLabel(order.items.single), 'Yuvishda');
     });
 
-    test('o\'lchanmagan xizmatda "Yuvish" tugmasi bo\'lmaydi', () {
-      // Avval o'lchanishi kerak - narxi noma'lum.
+    test('o\'lchanmagan xizmat ham "Yuvishda"', () {
       final order = _order([_item('A', hajm: '', price: 0)]);
       expect(itemStatusLabel(order.items.single), 'Yuvishda');
-      expect(order.items.single.canStartWash, isFalse);
+    });
+
+    test('qayta yuvishdagi xizmat - "Qayta yuvishda"', () {
+      final order = _order([_item('A', status: 'qayta_yuvildi')]);
+      expect(itemStatusLabel(order.items.single), 'Qayta yuvishda');
     });
 
     test('topshirilgan xizmat - "Topshirilgan"', () {

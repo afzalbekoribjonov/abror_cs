@@ -48,8 +48,8 @@ Order _order(
 void main() {
   group('ommaviy belgilash', () {
     final order = _order(1, 'yuvishda', items: [
-      _item('yuvilmoqda'), // 1 - yuvilyapti
-      _item('yuvilmoqda', washStartedAt: null), // 2 - hali boshlanmagan
+      _item('yuvilmoqda'), // 1 - o'lchangan
+      _item('yuvilmoqda', washStartedAt: null), // 2 - eski "boshlanmagan" yozuv
       _item('yuvilmoqda', hajm: ''), // 3 - o'lchanmagan
       _item('qayta_yuvildi', washStartedAt: null), // 4 - qayta yuvish
       _item('qadoqlashda'), // 5
@@ -60,9 +60,9 @@ void main() {
       expect(
         [
           for (final i in order.items)
-            if (canBulkToPackaging(order, i)) i.key,
+            if (canBulkMarkWashed(order, i)) i.key,
         ],
-        ['1', '4'],
+        ['1', '2', '4'],
       );
     });
 
@@ -80,15 +80,15 @@ void main() {
       final groups = bulkSelection(
         [order],
         {'1/1', '1/2', '1/4', '9/1'},
-        canBulkToPackaging,
+        canBulkMarkWashed,
       );
       expect(groups, hasLength(1));
-      expect(groups.single.items.map((i) => i.key), ['1', '4']);
+      expect(groups.single.items.map((i) => i.key), ['1', '2', '4']);
     });
 
     test('olib kelinayotgan buyurtma belgilanmaydi', () {
       final pickup = _order(2, 'olib_kelish', items: [_item('yuvilmoqda')]);
-      expect(canBulkToPackaging(pickup, pickup.items.single), isFalse);
+      expect(canBulkMarkWashed(pickup, pickup.items.single), isFalse);
     });
   });
 

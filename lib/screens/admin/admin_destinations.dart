@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../../layout/desktop_nav.dart' show adminRoutePrefix;
 import '../../models/staff_access.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/wash_stats.dart' show WorkStage;
 import '../cash/cash_screen.dart';
 import '../customers/customer_history_screen.dart';
 import '../dispatch/dispatch_screen.dart';
 import '../settings/settings_screen.dart';
+import '../staff/drivers_screen.dart';
+import '../staff/payroll_screen.dart';
+import '../staff/workers_screen.dart';
 import 'admin_credentials_screen.dart';
 import 'branches_screen.dart';
 import 'daily_report_screen.dart';
@@ -125,6 +129,66 @@ final adminGroups = <AdminGroup>[
       builder: (_) => DailyReportScreen(day: DateTime.now()),
     ),
   ]),
+  AdminGroup('Xodimlar faoliyati', [
+    AdminDestination(
+      id: 'dispatchers',
+      title: 'Dispetcherlar',
+      subtitle: 'Kim qancha buyurtma qabul qilgan',
+      icon: Icons.support_agent_rounded,
+      color: AppColors.primary,
+      builder: (u) => DispatchersScreen(
+        currentUserId: u.id,
+        currentUserName: u.name,
+        access: _access,
+      ),
+    ),
+    AdminDestination(
+      id: 'washers',
+      title: 'Yuvuvchilar',
+      subtitle: 'Yuvilgan hajm va ishbay',
+      icon: Icons.local_laundry_service_rounded,
+      color: AppColors.statusWashing,
+      builder: (u) => WorkersScreen(
+        stage: WorkStage.yuvildi,
+        currentUserId: u.id,
+        currentUserName: u.name,
+        access: _access,
+      ),
+    ),
+    AdminDestination(
+      id: 'packers',
+      title: 'Qadoqlovchilar',
+      subtitle: 'Qadoqlangan hajm va ishbay',
+      icon: Icons.inventory_2_rounded,
+      color: AppColors.statusReadyDelivery,
+      builder: (u) => WorkersScreen(
+        stage: WorkStage.qadoqlandi,
+        currentUserId: u.id,
+        currentUserName: u.name,
+        access: _access,
+      ),
+    ),
+    AdminDestination(
+      id: 'drivers',
+      title: 'Dastavchilar',
+      subtitle: 'Olib kelish, yetkazish, yig\'ilgan pul',
+      icon: Icons.local_shipping_rounded,
+      color: AppColors.statusPickup,
+      builder: (u) => DriversScreen(
+        currentUserId: u.id,
+        currentUserName: u.name,
+        access: _access,
+      ),
+    ),
+    AdminDestination(
+      id: 'payroll',
+      title: 'Maosh',
+      subtitle: 'Ishbay narxlari va dastavchi ulushi',
+      icon: Icons.workspace_premium_rounded,
+      color: AppColors.success,
+      builder: (_) => const PayrollScreen(),
+    ),
+  ]),
   AdminGroup('Buyurtmalar', [
     AdminDestination(
       id: 'archive',
@@ -151,17 +215,6 @@ final adminGroups = <AdminGroup>[
       icon: Icons.person_search_rounded,
       color: AppColors.statusWashing,
       builder: (u) => CustomerHistoryScreen(
-        currentUserId: u.id,
-        currentUserName: u.name,
-        access: _access,
-      ),
-    ),
-    AdminDestination(
-      id: 'dispatchers',
-      title: 'Dispetcherlar',
-      icon: Icons.support_agent_rounded,
-      color: AppColors.accent,
-      builder: (u) => DispatchersScreen(
         currentUserId: u.id,
         currentUserName: u.name,
         access: _access,

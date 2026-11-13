@@ -8,7 +8,7 @@ import '../../utils/date_utils.dart';
 import '../../utils/number_format.dart';
 import '../../widgets/order_card.dart';
 import '../../widgets/order_search_action.dart';
-import '../../widgets/period_calendar.dart';
+import '../../widgets/period_picker.dart';
 import '../../widgets/stream_error_view.dart';
 
 /// Boshqaruvchi uchun barcha buyurtmalar tarixi - haqiqiy kalendar bo'yicha
@@ -104,8 +104,8 @@ class _OrdersAdminScreenState extends State<OrdersAdminScreen> {
                     revenue: filteredRevenue,
                   ),
                   const SizedBox(height: 14),
-                  PeriodCalendar(
-                    value: _selection,
+                  PeriodPickerBar(
+                    selection: _selection,
                     onChanged: _onPeriodChanged,
                   ),
                   const SizedBox(height: 18),

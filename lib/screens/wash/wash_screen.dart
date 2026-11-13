@@ -53,7 +53,7 @@ class WashScreen extends StatefulWidget {
   State<WashScreen> createState() => _WashScreenState();
 }
 
-/// Bir nechta xizmatni belgilab, bir yo'la qadoqlashga o'tkazish mumkin.
+/// Bir nechta xizmatni belgilab, bir yo'la "Yuvildi" qilish mumkin.
 class _WashScreenState extends State<WashScreen>
     with BulkSelection<WashScreen> {
   @override
@@ -65,11 +65,11 @@ class _WashScreenState extends State<WashScreen>
     final filtered = orders.where(_needsWash).toList();
     final canBulk = access.canActIn(WorkSection.yuvish, WorkSection.yuvish);
     final eligible = filtered
-        .where((o) => o.items.any((i) => canBulkToPackaging(o, i)))
+        .where((o) => o.items.any((i) => canBulkMarkWashed(o, i)))
         .toList();
     // Belgilash rejimida faqat belgilasa bo'ladigan buyurtmalar qoladi.
     final shown = selecting ? eligible : filtered;
-    final selectedCount = bulkSelection(filtered, selected, canBulkToPackaging)
+    final selectedCount = bulkSelection(filtered, selected, canBulkMarkWashed)
         .fold<int>(0, (s, g) => s + g.items.length);
 
     final volume = volumeOfItems(filtered.expand((o) => o.items.where((i) =>
@@ -110,16 +110,16 @@ class _WashScreenState extends State<WashScreen>
       ),
       bottomNavigationBar: bulkBar(
         count: selectedCount,
-        actionLabel: 'Qadoqlashga',
-        actionIcon: Icons.inventory_2_rounded,
+        actionLabel: 'Yuvildi',
+        actionIcon: Icons.check_rounded,
         onApply: () => applyBulk(
           orders: filtered,
-          eligible: canBulkToPackaging,
+          eligible: canBulkMarkWashed,
           toStatus: ItemStatus.qadoqlashda,
           access: access,
           currentUserId: currentUserId,
           currentUserName: currentUserName,
-          doneText: (n) => '$n ta xizmat qadoqlashga o\'tkazildi',
+          doneText: (n) => '$n ta xizmat yuvildi',
         ),
       ),
       body: Column(
@@ -168,7 +168,7 @@ class _WashScreenState extends State<WashScreen>
                       currentUserName: currentUserName,
                       access: access,
                       section: WorkSection.yuvish,
-                      footer: bulkFooter(shown[index], canBulkToPackaging),
+                      footer: bulkFooter(shown[index], canBulkMarkWashed),
                     ),
                   ),
           ),

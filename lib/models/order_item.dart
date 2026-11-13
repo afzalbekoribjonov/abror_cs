@@ -98,11 +98,9 @@ class OrderItem {
   final MeasureUnit? unit;
   final double quantity;
 
-  /// Yuvish ishi haqiqatda boshlangan payt.
-  ///
-  /// O'lchanadigan xizmatda o'lchash paytida, dona bilan sanaladiganda
-  /// esa "Yuvish" tugmasi bosilganda qo'yiladi. Shu maydon bo'lmaguncha
-  /// xizmat navbatda turgan hisoblanadi.
+  /// ESKI maydon: ilgari "yuvish boshlandi" bosqichi bor edi. Endi yuvish
+  /// bitta holat ("Yuvishda") va bu maydon yozilmaydi - faqat eski
+  /// yozuvlarni o'qish va saqlab qolish uchun turibdi.
   final int? washStartedAt;
 
   /// Xizmat mijozga topshirilgan payt. Buyurtma bo'lib topshirilganda
@@ -126,18 +124,8 @@ class OrderItem {
   /// Narxi bilan birga to'liq rasmiylashtirilganmi.
   bool get isPriced => isMeasured && price > 0;
 
-  /// Yuvish boshlanganmi.
-  bool get isWashStarted => washStartedAt != null;
-
   /// Mijozga topshirilganmi.
   bool get isDelivered => deliveredAt != null;
-
-  /// "Yuvish" tugmasi ko'rinadimi.
-  ///
-  /// Faqat narxi ma'lum (ya'ni o'lchanishi shart bo'lmagan yoki
-  /// allaqachon o'lchangan), lekin hali boshlanmagan xizmatda.
-  bool get canStartWash =>
-      status == ItemStatus.yuvilmoqda && isPriced && !isWashStarted;
 
   Map<String, Object?> toMap() => {
         'itemId': itemId,

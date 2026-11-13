@@ -8,16 +8,14 @@ typedef BulkGroup = ({Order order, List<OrderItem> items});
 /// Tanlov kaliti: "buyurtma/xizmat".
 String bulkKey(Order order, OrderItem item) => '${order.id}/${item.key}';
 
-/// Yuvish bo'limida bir yo'la "Qadoqlashga" o'tkazsa bo'ladigan xizmat.
+/// Yuvish bo'limida bir yo'la "Yuvildi" deb belgilasa bo'ladigan xizmat.
 ///
-/// Shart buyurtma sahifasidagi "Qadoqlashga o'tkazish" tugmasi bilan bir
-/// xil: yuvish bosqichida, o'lchangan va ishi boshlangan.
-bool canBulkToPackaging(Order order, OrderItem item) {
+/// Shart buyurtma sahifasidagi "Yuvildi" tugmasi bilan bir xil: yuvish
+/// bosqichida va o'lchangan (o'lchanmagan xizmat qadoqlashga o'tmaydi).
+bool canBulkMarkWashed(Order order, OrderItem item) {
   if (order.isCancelled || !order.status.isInWorkshop) return false;
   if (item.isDelivered || !item.isMeasured) return false;
-  final washing = item.status == ItemStatus.yuvilmoqda ||
-      item.status == ItemStatus.qaytaYuvildi;
-  return washing && !item.canStartWash;
+  return item.status.isWashing;
 }
 
 /// Qadoqlash bo'limida bir yo'la "Qadoqlandi" qilsa bo'ladigan xizmat.

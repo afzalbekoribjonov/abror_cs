@@ -8,7 +8,7 @@ import '../../services/order_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/number_format.dart';
-import '../../widgets/period_calendar.dart';
+import '../../widgets/period_picker.dart';
 import '../../widgets/phone_link.dart';
 import '../../widgets/stream_error_view.dart';
 import '../../widgets/take_payment_sheet.dart';
@@ -109,8 +109,8 @@ class _DebtorsScreenState extends State<DebtorsScreen> {
                 allTotal: allTotal,
               ),
               const SizedBox(height: 14),
-              PeriodCalendar(
-                value: _selection,
+              PeriodPickerBar(
+                selection: _selection,
                 onChanged: (selection) =>
                     setState(() => _selection = selection),
               ),

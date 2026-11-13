@@ -27,7 +27,7 @@ enum WorkSection {
       case WorkSection.yangi:
         return 'Yangi buyurtma yaratish';
       case WorkSection.yuvish:
-        return 'Xizmat qo\'shish, o\'lchash, qadoqlashga o\'tkazish';
+        return 'Xizmat qo\'shish, o\'lchash, "Yuvildi" belgilash';
       case WorkSection.qadoqlash:
         return 'Qadoqlandi belgilash, qayta yuvishga qaytarish';
       case WorkSection.yetgazma:

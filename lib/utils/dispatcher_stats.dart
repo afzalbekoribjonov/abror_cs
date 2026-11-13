@@ -1,5 +1,7 @@
 import '../models/employee.dart';
 import '../models/order.dart';
+import '../models/order_payment.dart';
+import '../models/order_status.dart';
 import '../models/work_section.dart';
 import 'date_utils.dart';
 import 'money.dart';
@@ -36,6 +38,46 @@ class DispatcherStat {
   double get totalPrice => som(orders
       .where((o) => !o.isCancelled)
       .fold<double>(0, (sum, o) => sum + o.totalPrice));
+
+  Iterable<Order> get _live => orders.where((o) => !o.isCancelled);
+
+  /// Bekor qilinmagan buyurtmalardagi xizmatlar soni.
+  int get itemCount => _live.fold<int>(0, (sum, o) => sum + o.items.length);
+
+  /// Shu buyurtmalardan to'liq topshirilgani.
+  int get deliveredCount =>
+      _live.where((o) => o.status == OrderStatus.yetgazildi).length;
+
+  /// Hali ish jarayonida turganlari (bekor qilinganlar kirmaydi).
+  int get openCount => count - cancelledCount - deliveredCount;
+
+  /// Shu buyurtmalar bo'yicha umuman kelgan pul: oldindan to'lov,
+  /// topshirishdagi to'lov va keyin yopilgan qarzlar.
+  double get receivedTotal =>
+      som(orders.fold<double>(0, (sum, o) => sum + o.totalReceived));
+
+  /// Shu buyurtmalar bo'yicha hali yopilmagan qarz.
+  double get debtTotal =>
+      som(_live.fold<double>(0, (sum, o) => sum + o.debtAmount));
+
+  /// Dispetcherning O'ZI qabul qilgan oldindan to'lovlar.
+  double get prepaidTaken => som(orders.fold<double>(
+        0,
+        (sum, o) =>
+            sum +
+            o.payments
+                .where((p) =>
+                    p.kind == PaymentKind.advance && p.byEmployeeId == id)
+                .fold<double>(0, (s, p) => s + p.amount),
+      ));
+
+  /// Mijozdan olib kelinadigan buyurtmalar.
+  int get pickupCount =>
+      _live.where((o) => o.deliveryType == DeliveryType.olibKelish).length;
+
+  /// Mijozning o'zi sexga olib kelgan buyurtmalar.
+  int get selfCount =>
+      _live.where((o) => o.deliveryType == DeliveryType.oziKeldi).length;
 }
 
 /// Dispetcherlar statistikasi.

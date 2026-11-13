@@ -459,6 +459,118 @@ class NavGroup extends StatelessWidget {
   }
 }
 
+/// Reytingdagi birinchi uchtaga medal belgisi (oltin, kumush, bronza) -
+/// avatar burchagida. Boshqa o'rinlarda [child] o'zgarishsiz qaytadi.
+class RankBadge extends StatelessWidget {
+  const RankBadge({super.key, required this.rank, required this.child});
+
+  final int rank;
+  final Widget child;
+
+  static const _medals = [
+    Color(0xFFF5B301),
+    Color(0xFF9AA5B1),
+    Color(0xFFCD7F32),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (rank < 1 || rank > 3) return child;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          right: -4,
+          bottom: -2,
+          child: Container(
+            width: 18,
+            height: 18,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _medals[rank - 1],
+              shape: BoxShape.circle,
+              border: Border.all(color: context.colorSurface, width: 2),
+            ),
+            child: Text(
+              '$rank',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kartalarni ekran eniga qarab ustunlarga joylaydi: telefonda bitta,
+/// planshet va kompyuterda ikki-uch ustun. Qisqa ro'yxatlar uchun
+/// (hamma karta birdan quriladi).
+///
+/// Bir qatordagi kartalar bir xil balandlikda emas - har biri o'z
+/// balandligida, tepadan tekislanadi.
+class ResponsiveCards extends StatelessWidget {
+  const ResponsiveCards({
+    super.key,
+    required this.children,
+    this.spacing = 10,
+    this.minCardWidth = 340,
+    this.maxColumns = 3,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+
+  /// Bitta karta shu endan tor bo'lmaydi.
+  final double minCardWidth;
+  final int maxColumns;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns =
+          (constraints.maxWidth / minCardWidth).floor().clamp(1, maxColumns);
+      if (columns == 1) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(height: spacing),
+              children[i],
+            ],
+          ],
+        );
+      }
+      final rows = (children.length / columns).ceil();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) SizedBox(height: spacing),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var c = 0; c < columns; c++) ...[
+                  if (c > 0) SizedBox(width: spacing),
+                  Expanded(
+                    child: r * columns + c < children.length
+                        ? children[r * columns + c]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      );
+    });
+  }
+}
+
 /// Ism bosh harfi bilan rangli doira. Rang ismga qarab tanlanadi - bir
 /// xodim har doim bir xil rangda.
 class InitialsAvatar extends StatelessWidget {

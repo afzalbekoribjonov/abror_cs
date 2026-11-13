@@ -13,7 +13,7 @@ import '../../utils/date_utils.dart';
 import '../../utils/delivery_stats.dart';
 import '../../utils/wash_stats.dart';
 import '../../utils/number_format.dart';
-import '../../widgets/period_calendar.dart';
+import '../../widgets/period_picker.dart';
 import '../../widgets/stream_error_view.dart';
 import '../activity/delivery_orders_screen.dart';
 
@@ -175,7 +175,7 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
           _ProfitBanner(
               income: income.total, expense: expenseTotal, profit: profit),
         const SizedBox(height: 14),
-        PeriodCalendar(value: _selection, onChanged: _onPeriodChanged),
+        PeriodPickerBar(selection: _selection, onChanged: _onPeriodChanged),
         const SizedBox(height: 20),
         if (loading)
           const Padding(
@@ -328,7 +328,7 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
       ),
       const SizedBox(height: 2),
       Text(
-        'Xizmat qadoqlashga o\'tkazilgan sana bo\'yicha hisoblanadi.',
+        'Xizmat "Yuvildi" deb belgilangan sana bo\'yicha hisoblanadi.',
         style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 10),

@@ -147,6 +147,47 @@ List<WorkLogEntry> workLogForRange(
   return result;
 }
 
+/// Qayta yuvishlar: xizmat qadoqlashdan qaytarilib, YANA "Yuvildi"
+/// qilingan paytlar (har bir xizmatning birinchi yuvishidan keyingi
+/// o'tishlari).
+///
+/// Bular hajm va ishbayga kirmaydi ([workLogForRange] ga qarang) - faqat
+/// kim qayta yuvganini ko'rsatish uchun.
+List<WorkLogEntry> rewashLogForRange(
+  List<Order> orders,
+  DateTime start,
+  DateTime end,
+) {
+  final result = <WorkLogEntry>[];
+  final targetKey = WorkStage.yuvildi.toStatus.key;
+
+  for (final order in orders) {
+    if (order.items.isEmpty || order.history.isEmpty) continue;
+    final itemsByKey = <String, OrderItem>{
+      for (final item in order.items) item.key: item,
+    };
+    final seen = <String>{};
+    for (final entry in order.history) {
+      if (entry.type != 'item_status_changed') continue;
+      if (entry.toStatus != targetKey) continue;
+      final item = _resolveItem(itemsByKey, order.items, entry);
+      if (item == null) continue;
+      // Birinchi yuvish - oddiy ish, bu yerga kirmaydi.
+      if (seen.add(item.key)) continue;
+      if (!isWithinRange(entry.at, start, end)) continue;
+      result.add(WorkLogEntry(
+        order: order,
+        item: item,
+        at: entry.at,
+        byName: entry.byName,
+        byEmployeeId: entry.byEmployeeId,
+      ));
+    }
+  }
+  result.sort((a, b) => b.at.compareTo(a.at));
+  return result;
+}
+
 /// Ish yozuvlarini o'lchov birligi bo'yicha jamlaydi.
 WashStats aggregateWorkLog(List<WorkLogEntry> entries) {
   final byUnit = <MeasureUnit, ({double quantity, int count})>{};

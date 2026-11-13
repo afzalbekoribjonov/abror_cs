@@ -669,9 +669,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _AlertCard(
           color: AppColors.danger,
           icon: Icons.replay_rounded,
-          title: '${p.reworkVolume.itemCount} ta xizmat qayta yuvilmoqda',
+          title: '${p.reworkVolume.itemCount} ta xizmat qayta yuvishda',
           onTap: () => _openActive(
-            title: 'Qayta yuvilmoqda',
+            title: 'Qayta yuvishda',
             icon: Icons.replay_rounded,
             color: AppColors.danger,
             select: (p) => p.rework,

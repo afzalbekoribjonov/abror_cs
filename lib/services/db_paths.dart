@@ -44,4 +44,7 @@ class BranchDb {
   DatabaseReference get handovers => db.ref('$path/handovers');
   DatabaseReference get cashbox => db.ref('$path/cashbox');
   DatabaseReference get settings => db.ref('$path/settings');
+
+  /// Ishbay narxlari versiyalari (qarang: `PayrollService`).
+  DatabaseReference get payroll => db.ref('$path/payroll/versions');
 }

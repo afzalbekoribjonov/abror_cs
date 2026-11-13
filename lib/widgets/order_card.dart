@@ -172,10 +172,7 @@ Color itemStatusColor(BuildContext context, OrderItem item) {
   if (item.isDelivered) return AppColors.statusDelivered;
   switch (item.status) {
     case ItemStatus.yuvilmoqda:
-      // Navbatda turgan va yuvilayotgani ajralib turadi.
-      return item.isWashStarted
-          ? AppColors.statusWashing
-          : context.colorTextSecondary;
+      return AppColors.statusWashing;
     case ItemStatus.qadoqlashda:
       return AppColors.statusReadyDelivery;
     case ItemStatus.tayyor:

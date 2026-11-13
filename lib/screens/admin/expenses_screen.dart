@@ -6,7 +6,7 @@ import '../../services/expense_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/number_format.dart';
-import '../../widgets/period_calendar.dart';
+import '../../widgets/period_picker.dart';
 import '../../widgets/stream_error_view.dart';
 
 final _dateFormat = DateFormat('dd.MM.yyyy');
@@ -124,8 +124,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 selection: _selection,
               ),
               const SizedBox(height: 14),
-              PeriodCalendar(
-                value: _selection,
+              PeriodPickerBar(
+                selection: _selection,
                 onChanged: _onPeriodChanged,
               ),
               const SizedBox(height: 18),

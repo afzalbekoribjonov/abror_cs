@@ -154,22 +154,34 @@ _HistoryVisual _historyVisual(OrderHistoryEntry h) {
       );
     case 'item_status_changed':
       final product = h.itemProductName ?? 'Xizmat';
-      final toStatus = _tryItemStatus(h.toStatus);
-      final color = toStatus == ItemStatus.qaytaYuvildi
-          ? AppColors.danger
-          : toStatus == ItemStatus.tayyor
-              ? AppColors.statusDelivered
-              : AppColors.statusReadyDelivery;
-      final icon = toStatus == ItemStatus.qaytaYuvildi
-          ? Icons.replay_rounded
-          : toStatus == ItemStatus.tayyor
-              ? Icons.check_circle_rounded
-              : Icons.swap_horiz_rounded;
       final reason = h.note != null ? ' — sabab: ${h.note}' : '';
+      // Asosiy o'tishlar ish nomi bilan ("yuvildi", "qadoqlandi") -
+      // kim bajargani yozuvning o'zida ko'rinadi.
+      switch (_tryItemStatus(h.toStatus)) {
+        case ItemStatus.qadoqlashda:
+          return _HistoryVisual(Icons.local_laundry_service_rounded,
+              AppColors.statusWashing, '$product yuvildi');
+        case ItemStatus.tayyor:
+          return _HistoryVisual(Icons.check_circle_rounded,
+              AppColors.statusDelivered, '$product qadoqlandi');
+        case ItemStatus.qaytaYuvildi:
+          return _HistoryVisual(Icons.replay_rounded, AppColors.danger,
+              '$product qayta yuvishga qaytarildi$reason');
+        case ItemStatus.yuvilmoqda:
+        case null:
+          return _HistoryVisual(
+            Icons.swap_horiz_rounded,
+            AppColors.statusReadyDelivery,
+            '$product: ${_itemStatusLabel(h.fromStatus)} → '
+            '${_itemStatusLabel(h.toStatus)}$reason',
+          );
+      }
+    case 'item_wash_started':
+      // Eski yozuv: ilgari "yuvish boshlandi" alohida bosqich edi.
       return _HistoryVisual(
-        icon,
-        color,
-        '$product: ${_itemStatusLabel(h.fromStatus)} → ${_itemStatusLabel(h.toStatus)}$reason',
+        Icons.local_laundry_service_rounded,
+        AppColors.statusWashing,
+        '${h.itemProductName ?? 'Xizmat'}: yuvish boshlandi',
       );
     case 'item_updated':
       return _HistoryVisual(
@@ -812,20 +824,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
-  Future<void> _startWash(Order order, OrderItem item) async {
-    setState(() => _busy = true);
-    try {
-      await _service.startItemWash(
-        order: order,
-        item: item,
-        byEmployeeId: widget.currentUserId,
-        byName: _byName,
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _advanceItem(Order order, OrderItem item, ItemStatus to) async {
     setState(() => _busy = true);
     try {
@@ -1343,7 +1341,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     onAdvance: (to) => _advanceItem(order, item, to),
                     onRewash: () => _rewash(order, item),
                     onEdit: () => _editItem(order, item),
-                    onStartWash: () => _startWash(order, item),
                     onAddComment: (text) => _addItemComment(order, item, text),
                   ),
                 ),
@@ -2174,7 +2171,6 @@ class _ItemCard extends StatefulWidget {
     required this.onRewash,
     required this.onEdit,
     required this.onDelete,
-    required this.onStartWash,
     required this.onAddComment,
   });
 
@@ -2211,7 +2207,6 @@ class _ItemCard extends StatefulWidget {
   final VoidCallback onDelete;
 
   /// Navbatda turgan xizmatda yuvishni boshlash.
-  final VoidCallback onStartWash;
 
   final Future<void> Function(String text) onAddComment;
 
@@ -2385,40 +2380,24 @@ class _ItemCardState extends State<_ItemCard> {
     // Topshirilgan xizmat ustida boshqa ish qilinmaydi.
     if (item.isDelivered) return const [];
 
-    final isWashStage = item.status == ItemStatus.yuvilmoqda ||
-        item.status == ItemStatus.qaytaYuvildi;
-
-    if (isWashStage && widget.canWash) {
+    if (item.status.isWashing && widget.canWash) {
       // O'lchanmagan xizmat keyingi bosqichga o'tmaydi - tugma shunchaki
       // ko'rsatilmaydi (eslatma matni chiqarilmaydi, undov belgisining
       // o'zi yetarli).
       if (mustMeasureNow) return const [];
 
-      // Hali boshlanmagan xizmat avval "Yuvish" bilan ishga olinadi -
-      // shunda navbatda turgani va yuvilayotgani ajralib turadi.
-      if (item.canStartWash) {
-        return [
-          const SizedBox(height: 7),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: _compactItemButtonStyle,
-              onPressed: widget.onStartWash,
-              icon: const Icon(Icons.local_laundry_service_rounded, size: 17),
-              label: const Text('Yuvish'),
-            ),
-          ),
-          const SizedBox(height: 4),
-        ];
-      }
+      // "Yuvildi" - xizmat qadoqlashga o'tadi va yuvish ishi AYNAN shu
+      // tugmani bosgan xodimga yoziladi (o'lchagan yoki qo'shgan
+      // odamga emas).
       return [
         const SizedBox(height: 7),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
+          child: ElevatedButton.icon(
             style: _compactItemButtonStyle,
             onPressed: () => widget.onAdvance(ItemStatus.qadoqlashda),
-            child: const Text('Qadoqlashga o\'tkazish'),
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Yuvildi'),
           ),
         ),
         const SizedBox(height: 4),
@@ -2430,10 +2409,11 @@ class _ItemCardState extends State<_ItemCard> {
         const SizedBox(height: 7),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
+          child: ElevatedButton.icon(
             style: _compactItemButtonStyle,
             onPressed: () => widget.onAdvance(ItemStatus.tayyor),
-            child: const Text('Qadoqlandi'),
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Qadoqlandi'),
           ),
         ),
         const SizedBox(height: 4),

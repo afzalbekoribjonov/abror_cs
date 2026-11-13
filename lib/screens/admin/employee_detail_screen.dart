@@ -339,7 +339,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
         icon: Icons.local_laundry_service_rounded,
         color: AppColors.statusWashing,
         value: '${stats.washed}',
-        label: 'Yuvib qadoqlashga bergan',
+        label: 'Yuvgan xizmatlari',
       ));
     }
     if (employee.sections.contains(WorkSection.qadoqlash)) {

@@ -44,14 +44,14 @@ Future<void> _loadFonts() async {
       .load();
 }
 
-Map<String, Object?> _item(String name, double m2, {bool started = true}) => {
+// O'lchanmagan xizmat hali "Yuvildi" deb belgilanmaydi - avval o'lchanadi.
+Map<String, Object?> _item(String name, double m2, {bool measured = true}) => {
       'productName': name,
-      'hajm': '${m2.toStringAsFixed(1)} m²',
-      'price': m2 * 12000,
+      'hajm': measured ? '${m2.toStringAsFixed(1)} m²' : '',
+      'price': measured ? m2 * 12000 : 0,
       'status': 'yuvilmoqda',
-      'unit': 'm2',
-      'quantity': m2,
-      if (started) 'washStartedAt': 1,
+      if (measured) 'unit': 'm2',
+      if (measured) 'quantity': m2,
     };
 
 Order _order(int id, List<Map<String, Object?>> items,
@@ -103,7 +103,7 @@ void main() {
 
     final orders = [
       _order(51, [_item('Gilam', 12.5), _item('Gilam', 8.2)]),
-      _order(52, [_item('Palos', 6), _item('Yakandoz', 4, started: false)]),
+      _order(52, [_item('Palos', 6), _item('Yakandoz', 4, measured: false)]),
       _order(53, [_item('Gilam', 18)]),
     ];
 

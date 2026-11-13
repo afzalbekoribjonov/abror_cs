@@ -709,37 +709,13 @@ class OrderService {
     }));
   }
 
-  /// Mavjud mahsulotning o'lchami/narxini qayta hisoblaydi (masalan
-  /// noto'g'ri kiritilgan bo'lsa tuzatish uchun).
-  /// Xizmatning o'lchamini (va ixtiyoriy ravishda mahsulot turini)
-  /// yangilaydi. Boshqa [newProduct] berilsa xizmat turi ham
+  /// Xizmatning o'lchamini va narxini yangilaydi (yoki noto'g'ri
+  /// kiritilganini tuzatadi). Boshqa [newProduct] berilsa xizmat turi ham
   /// almashadi - masalan "Gilam" o'rniga "Palos" tanlansa.
-  /// Dona bilan sanaladigan xizmatda "Yuvish" bosilganda: ish boshlandi
-  /// deb belgilaydi.
   ///
-  /// O'lchanadigan xizmatda bu o'lchash paytida o'zi bajariladi - shu
-  /// sabab bu yerda faqat navbatdagi xizmat qabul qilinadi.
-  Future<void> startItemWash({
-    required Order order,
-    required OrderItem item,
-    required String byEmployeeId,
-    required String byName,
-  }) async {
-    if (item.isWashStarted) return;
-    final historyKey = _db.ref('$_ordersPath/${order.id}/history').push().key!;
-    await awaitOrQueue(_db.ref('$_ordersPath/${order.id}').update({
-      'items/${item.key}/washStartedAt': ServerValue.timestamp,
-      'history/$historyKey': {
-        'type': 'item_wash_started',
-        'byEmployeeId': byEmployeeId,
-        'byName': byName,
-        'at': ServerValue.timestamp,
-        'itemProductName': item.productName,
-        'itemKey': item.key,
-      },
-    }));
-  }
-
+  /// O'lchash xizmat HOLATINI o'zgartirmaydi: u "Yuvishda" qolaveradi va
+  /// faqat "Yuvildi" bosilganda qadoqlashga o'tadi. Yuvish ishi ham o'sha
+  /// tugmani bosgan xodimga yoziladi - o'lchagan yoki qo'shgan odamga emas.
   Future<void> updateItemMeasurement({
     required Order order,
     required OrderItem item,
@@ -765,10 +741,6 @@ class OrderService {
       'items/${item.key}/price': som(price),
       'items/${item.key}/unit': unit.key,
       'items/${item.key}/quantity': quantity,
-      // O'lchash yuvishdan bevosita oldin bajariladi - shu bilan ish
-      // boshlangan hisoblanadi va xizmat "Yuvilmoqda"ga o'tadi.
-      if (!item.isWashStarted)
-        'items/${item.key}/washStartedAt': ServerValue.timestamp,
       if (product != null) ...{
         'items/${item.key}/productId': product.id,
         'items/${item.key}/productName': product.name,
