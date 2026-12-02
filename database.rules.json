@@ -78,7 +78,8 @@
             "deliveredAt",
             "lastPaymentAt",
             "debtAmount",
-            "customerPhone"
+            "customerPhone",
+            "arrivedAt"
           ],
           "$orderId": {
             ".write": "auth != null && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && (newData.exists() || root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('delete_order').val() === true)",
@@ -116,10 +117,54 @@
         },
 
         "expenses": {
-          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('expenses').val() === true))",
-          ".indexOn": ["spentAt", "createdAt"],
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          ".indexOn": ["spentAt", "createdAt", "status"],
           "$expenseId": {
-            ".validate": "newData.hasChildren(['title', 'amount', 'spentAt']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0"
+            ".write": "auth != null && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('expenses').val() === true && ((!data.exists() && newData.child('createdBy').val() === auth.uid && newData.child('status').val() === 'pending' && !newData.child('applied').exists() && !newData.child('decidedAt').exists()) || (data.child('createdBy').val() === auth.uid && data.child('status').val() === 'pending' && (!newData.exists() || (newData.child('createdBy').val() === auth.uid && newData.child('status').val() === 'pending' && !newData.child('applied').exists() && !newData.child('decidedAt').exists()))))",
+            ".validate": "newData.hasChildren(['title', 'amount', 'spentAt']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && (!newData.child('status').exists() || newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected')"
+          }
+        },
+
+        "expenseCategories": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$categoryId": {
+            ".validate": "newData.hasChild('name')",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            }
+          }
+        },
+
+        "photos": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('photos').val() === true))",
+          "$orderId": {
+            "$itemKey": {
+              "$photoId": {
+                ".validate": "newData.hasChildren(['kind', 'url', 'fileId', 'at']) && (newData.child('kind').val() === 'before' || newData.child('kind').val() === 'after')"
+              }
+            }
+          }
+        },
+
+        "photoIndex": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('photos').val() === true))",
+          ".indexOn": ["at"],
+          "$photoId": {
+            ".validate": "newData.hasChildren(['at', 'fileId', 'order', 'item'])"
+          }
+        },
+
+        "photoTrash": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('photos').val() === true))",
+          "$fileId": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+
+        "photoMeta": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && root.child('b').child($branchId).child('employees').child(auth.uid).child('permissions').child('photos').val() === true))",
+          "cleanedAt": {
+            ".validate": "newData.isNumber()"
           }
         },
 
@@ -135,6 +180,63 @@
           ".indexOn": ["status", "employeeId", "createdAt"],
           "$handoverId": {
             ".write": "auth != null && ((root.child('admins').child(auth.uid).exists() && (!data.exists() || data.child('status').val() === 'pending')) || (root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && ((!data.exists() && newData.child('employeeId').val() === auth.uid && newData.child('status').val() === 'pending') || (data.child('employeeId').val() === auth.uid && data.child('status').val() === 'pending' && !newData.exists()))))"
+          }
+        }
+      }
+    },
+
+    "fin": {
+      "$branchId": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+        ".validate": "$branchId.matches(/^b[1-3]$/)",
+
+        "kassa": {
+          "cash": { ".validate": "newData.isNumber()" },
+          "card": { ".validate": "newData.isNumber()" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+
+        "log": {
+          ".indexOn": ["at"],
+          "$logId": {
+            ".validate": "newData.hasChildren(['type', 'at']) && newData.child('cash').isNumber() && newData.child('card').isNumber()"
+          }
+        },
+
+        "fixed": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true",
+            "$month": {
+              ".validate": "$month.matches(/^[0-9]{6}$/) && newData.isNumber() && newData.val() >= 0"
+            }
+          }
+        },
+
+        "m": {
+          "$month": {
+            ".validate": "$month.matches(/^[0-9]{6}$/)",
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true",
+              "e": {
+                "$entryId": {
+                  ".validate": "newData.hasChildren(['type', 'amount', 'at']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0"
+                }
+              }
+            }
+          }
+        },
+
+        "req": {
+          ".read": "auth != null && query.orderByChild === 'employeeId' && query.equalTo === auth.uid && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true",
+          ".indexOn": ["status", "employeeId"],
+          "$reqId": {
+            ".write": "auth != null && root.child('staff').child(auth.uid).val() === $branchId && root.child('b').child($branchId).child('employees').child(auth.uid).child('active').val() === true && root.child('branches').child($branchId).child('paused').val() !== true && ((!data.exists() && newData.child('employeeId').val() === auth.uid && newData.child('status').val() === 'pending' && !newData.child('approvedAmount').exists() && !newData.child('decidedAt').exists()) || (data.child('employeeId').val() === auth.uid && data.child('status').val() === 'pending' && !newData.exists()))",
+            ".validate": "newData.hasChildren(['employeeId', 'amount', 'status', 'createdAt']) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected')",
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            }
           }
         }
       }

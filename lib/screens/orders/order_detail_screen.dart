@@ -24,6 +24,8 @@ import '../../utils/driver_assignment.dart';
 import '../../utils/driver_suggestion.dart';
 import '../../utils/number_format.dart';
 import '../../utils/order_sections.dart';
+import '../../services/photo_service.dart';
+import '../../widgets/item_photos_sheet.dart';
 import '../../widgets/customer_location_builder.dart';
 import '../../widgets/edit_order_sheet.dart';
 import '../../widgets/item_measurement_form.dart';
@@ -402,6 +404,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   /// Izoh yozish vakolati. O'qish hammaga ochiq - faqat yozish cheklanadi.
   bool get _canComment => widget.access.can(StaffPermission.comment);
+
+  /// Xizmatni rasmga olish vakolati.
+  bool get _canPhotos =>
+      PhotoService.isAvailable && widget.access.can(StaffPermission.photos);
+
+  void _openPhotos(Order order, OrderItem item) => showItemPhotosSheet(
+        context,
+        orderId: order.id,
+        item: item,
+        canEdit: _canPhotos,
+        currentUserId: widget.currentUserId,
+        currentUserName: widget.currentUserName,
+      );
 
   /// Xizmat turini almashtirish va xizmatni o'chirish vakolati.
   bool get _canManageItems => widget.access.can(StaffPermission.manageItems);
@@ -1342,6 +1357,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     onRewash: () => _rewash(order, item),
                     onEdit: () => _editItem(order, item),
                     onAddComment: (text) => _addItemComment(order, item, text),
+                    onPhotos: _canPhotos || item.photoCount > 0
+                        ? () => _openPhotos(order, item)
+                        : null,
                   ),
                 ),
               // Boshqa bo'limdagi va topshirilgan xizmatlar - faqat
@@ -2172,9 +2190,14 @@ class _ItemCard extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onAddComment,
+    this.onPhotos,
   });
 
   final OrderItem item;
+
+  /// Rasmlar oynasi. null - tugma ko'rsatilmaydi (vakolat ham, rasm ham
+  /// yo'q).
+  final VoidCallback? onPhotos;
 
   /// Shu xizmatga tegishli tarix yozuvlari (vaqt bo'yicha tartiblangan).
   final List<OrderHistoryEntry> itemHistory;
@@ -2304,6 +2327,16 @@ class _ItemCardState extends State<_ItemCard> {
                 badge: item.comments.length,
                 onTap: _openComments,
               ),
+              if (widget.onPhotos != null)
+                _ItemIconButton(
+                  icon: item.photoCount > 0
+                      ? Icons.photo_library_rounded
+                      : Icons.add_a_photo_outlined,
+                  tooltip: 'Rasmlar (oldin / keyin)',
+                  color: item.photoCount > 0 ? AppColors.primary : null,
+                  badge: item.photoCount,
+                  onTap: widget.onPhotos!,
+                ),
               if (showRewash)
                 _ItemIconButton(
                   icon: Icons.replay_rounded,

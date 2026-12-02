@@ -23,7 +23,7 @@ class CashActions {
         content: Text(
           '${handover.employeeName.isEmpty ? 'Xodim' : handover.employeeName}'
           'dan ${fmtSom(handover.total)} qabul qilindi deb belgilanadi va '
-          'shu summa uning hisobidan ayiriladi.',
+          "shu summa uning hisobidan ayirilib, asosiy kassaga qo'shiladi.",
         ),
         actions: [
           TextButton(

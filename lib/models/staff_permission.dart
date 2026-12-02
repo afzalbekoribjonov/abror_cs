@@ -97,6 +97,12 @@ enum StaffPermission {
     'Dispetcherlar',
     'Buyurtma qabul qiluvchilar statistikasini ko\'rish',
     Icons.support_agent_rounded,
+  ),
+  photos(
+    'photos',
+    'Xizmat rasmlari',
+    'Har bir xizmatni yuvishdan oldin va keyin rasmga olish (2 + 2 ta)',
+    Icons.photo_camera_rounded,
   );
 
   const StaffPermission(this.key, this.label, this.hint, this.icon);

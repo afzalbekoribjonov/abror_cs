@@ -114,9 +114,11 @@ DailyReport buildDailyReport({
   required List<Expense> expenses,
   required List<Employee> employees,
   required DateTime day,
+  DateTime? until,
 }) {
+  // [until] berilsa - kundan boshlab shu lahzagacha (masalan butun oy).
   final start = startOfDay(day);
-  final end = endOfDay(day);
+  final end = until ?? endOfDay(day);
 
   final createdOrders = orders
       .where((o) => !o.isCancelled && isWithinRange(o.createdAt, start, end))
@@ -126,9 +128,10 @@ DailyReport buildDailyReport({
   final deliveredOrders = deliveredBetween(orders, start, end)
     ..sort((a, b) => a.deliveredAt!.compareTo(b.deliveredAt!));
 
-  final expenseTotal = expenses
-      .where((e) => isWithinRange(e.spentAt, start, end))
-      .fold<double>(0, (sum, e) => sum + e.amount);
+  // Faqat tasdiqlangan chiqimlar - xodim yozib, hali tasdiqlanmagani
+  // hisobotga tushmaydi.
+  final expenseTotal = approvedExpenseTotal(
+      expenses.where((e) => isWithinRange(e.spentAt, start, end)));
 
   final washLog = workLogForRange(orders, start, end, stage: WorkStage.yuvildi);
   final packLog =

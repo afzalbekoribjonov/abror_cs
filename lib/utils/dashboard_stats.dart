@@ -363,6 +363,7 @@ class ServiceDayStats {
 /// o'tishi, mijoz o'zi keltirganda - yaratilgan payt. Hali sexga kirmagan
 /// bo'lsa null.
 int? workshopArrivalOf(Order order) {
+  if (order.arrivedAt != null) return order.arrivedAt;
   final pickup = pickupEntryOf(order);
   if (pickup != null) return pickup.at;
   for (final h in order.history) {
@@ -385,9 +386,10 @@ List<ServiceDayStats> serviceStatsOf({
   required DateTime day,
   required List<WorkLogEntry> washLog,
   required List<WorkLogEntry> packLog,
+  DateTime? until,
 }) {
   final start = startOfDay(day);
-  final end = endOfDay(day);
+  final end = until ?? endOfDay(day);
 
   // Bir xil xizmat turli yozilgan bo'lishi mumkin ("Gilam", "gilam ") -
   // kalit tozalangan nom. Ko'rinishi uchun bosh harf bilan yozilgani
@@ -492,14 +494,16 @@ DashboardDay dashboardDayOf({
   required List<Expense> expenses,
   required List<Employee> employees,
   required DateTime day,
+  DateTime? until,
 }) {
   final start = startOfDay(day);
-  final end = endOfDay(day);
+  final end = until ?? endOfDay(day);
   final report = buildDailyReport(
     orders: orders,
     expenses: expenses,
     employees: employees,
     day: day,
+    until: until,
   );
   final washLog = workLogForRange(orders, start, end, stage: WorkStage.yuvildi);
   final packLog =
@@ -531,6 +535,7 @@ DashboardDay dashboardDayOf({
       day: day,
       washLog: washLog,
       packLog: packLog,
+      until: until,
     ),
   );
 }

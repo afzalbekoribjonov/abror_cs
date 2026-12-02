@@ -24,6 +24,7 @@ class Order {
     required this.comments,
     required this.history,
     this.pickedUpAt,
+    this.arrivedAt,
     this.washStartedAt,
     this.readyAt,
     this.deliveredAt,
@@ -132,6 +133,7 @@ class Order {
       comments: comments,
       history: history,
       pickedUpAt: (map['pickedUpAt'] as num?)?.toInt(),
+      arrivedAt: (map['arrivedAt'] as num?)?.toInt(),
       washStartedAt: (map['washStartedAt'] as num?)?.toInt(),
       readyAt: (map['readyAt'] as num?)?.toInt(),
       deliveredAt: (map['deliveredAt'] as num?)?.toInt(),
@@ -176,6 +178,11 @@ class Order {
   final List<Comment> comments;
   final List<OrderHistoryEntry> history;
   final int? pickedUpAt;
+
+  /// Buyurtma sexga kelgan payt (o'zi kelgan mijozda - yaratilganda,
+  /// olib kelinganida - qabul qilinganda). Eski yozuvlarda bo'lmaydi -
+  /// u holda tarixdan aniqlanadi (qarang: `workshopArrivalOf`).
+  final int? arrivedAt;
   final int? washStartedAt;
   final int? readyAt;
   final int? deliveredAt;

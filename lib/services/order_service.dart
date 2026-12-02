@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/finance.dart' show KassaLogType;
 import '../models/item_status.dart';
 import '../models/measure_unit.dart';
 import '../models/order.dart';
@@ -12,6 +13,7 @@ import '../models/order_status.dart';
 import '../models/product.dart';
 import '../utils/bulk_items.dart';
 import '../utils/date_utils.dart';
+import '../utils/delivery_stats.dart' show cashPaymentLabel;
 import '../utils/driver_assignment.dart';
 import '../utils/firebase_map.dart';
 import '../utils/number_format.dart';
@@ -21,6 +23,7 @@ import '../utils/payment_math.dart';
 import '../utils/phone.dart';
 import 'cash_service.dart';
 import 'db_paths.dart';
+import 'finance_service.dart';
 import 'orders_cache.dart';
 import 'workspace.dart';
 
@@ -202,6 +205,8 @@ class OrderService {
         _ordersRef.orderByChild('status').equalTo(status.key),
       between('deliveredAt'),
       between('createdAt'),
+      // Shu kuni sexga kelgan buyurtmalar - savdo shular bo'yicha.
+      between('arrivedAt'),
       // Pul aynan shu kuni kelgan buyurtmalar (eskisi bo'lsa ham).
       between('lastPaymentAt'),
     ];
@@ -267,6 +272,15 @@ class OrderService {
         // bo'lsa ham, "yangi buyurtma" sanog'i va sexdagi ish hajmi
         // aynan shu davrga tegishli.
         () => streamCreatedBetween(start, end),
+        // Shu davrda SEXGA KELGAN buyurtmalar - savdo aynan shular
+        // bo'yicha hisoblanadi (oldinroq yaratilgan bo'lishi mumkin).
+        () => _registry.query(
+              'arrived:$from:$to',
+              () => _ordersRef
+                  .orderByChild('arrivedAt')
+                  .startAt(from.toDouble())
+                  .endAt(to.toDouble()),
+            ),
         // Shu davrda pul kelgan buyurtmalar. Ular ancha oldin yaratilgan
         // yoki yetkazilgan bo'lishi mumkin, ya'ni yuqoridagi so'rovlarga
         // tushmaydi - lekin pul aynan shu davrda olingan.
@@ -277,6 +291,23 @@ class OrderService {
                   .startAt(from.toDouble())
                   .endAt(to.toDouble()),
             ),
+      ],
+    );
+  }
+
+  /// Maosh hisobi uchun: davr buyurtmalari + omborxonadagilar.
+  ///
+  /// Omborxonaga tushgan buyurtma uzoq turadi - u davr so'rovlariga
+  /// (yaratilgan, kelgan, yetkazilgan) tushmasligi mumkin, lekin uni yuvgan
+  /// va qadoqlagan xodimlarning ishbayi aynan shu davrga tegishli.
+  Stream<List<Order>> streamPayrollOrders(DateTime start, DateTime end) {
+    final from = start.millisecondsSinceEpoch;
+    final to = end.millisecondsSinceEpoch;
+    return _registry.merged(
+      'payroll:$from:$to',
+      [
+        () => streamPeriodOrders(start, end),
+        streamWarehouseOrders,
       ],
     );
   }
@@ -467,6 +498,10 @@ class OrderService {
       'createdBy': createdBy,
       'createdByName': createdByName,
       'createdAt': ServerValue.timestamp,
+      // Sexga kelgan payt - savdo shu sana bo'yicha hisoblanadi. O'zi
+      // kelgan mijozda - hozir, olib kelinadiganida - qabul qilinganda.
+      if (initialStatus == OrderStatus.yuvishda)
+        'arrivedAt': ServerValue.timestamp,
       'items': itemsMap,
       'itemCount': items.length,
       'totalPrice': som(totalPrice),
@@ -521,6 +556,10 @@ class OrderService {
     await awaitOrQueue(_db.ref('$_ordersPath/${order.id}').update({
       'status': toStatus.key,
       if (timestampField != null) timestampField: ServerValue.timestamp,
+      if (order.status == OrderStatus.olibKelish &&
+          toStatus == OrderStatus.yuvishda &&
+          order.arrivedAt == null)
+        'arrivedAt': ServerValue.timestamp,
       // Manzil mijozning eski buyurtmasidan meros olingan bo'lsa, shu
       // buyurtmaga ham ko'chiriladi - keyin yetgazishda qidirish shart
       // bo'lmaydi, buyurtma o'zicha to'liq bo'ladi.
@@ -1162,6 +1201,7 @@ class OrderService {
 
     if (amount > 0) {
       final toCashbox = !Workspace.instance.isAdmin && byEmployeeId.isNotEmpty;
+      final toKassa = Workspace.instance.isAdmin;
       final key = _db.ref('$_ordersPath/${order.id}/payments').push().key!;
       updates['payments/$key'] = {
         'amount': amount,
@@ -1171,7 +1211,19 @@ class OrderService {
         'byName': byName,
         'kind': kind.key,
         if (toCashbox) 'toCashbox': true,
+        if (toKassa) 'toKassa': true,
       };
+      // Boshqaruvchi olgan pul to'g'ridan-to'g'ri asosiy kassaga tushadi.
+      if (toKassa) {
+        cash.addAll(_kassaPayment(
+          order: order,
+          method: method,
+          amount: amount,
+          byEmployeeId: byEmployeeId,
+          byName: byName,
+          note: '${order.code} · ${order.customerName}',
+        ));
+      }
       // Hisobot so'rovlari shu maydon bo'yicha ishlaydi: davr ichida pul
       // kelgan buyurtmalar aynan shundan topiladi.
       updates['lastPaymentAt'] = ServerValue.timestamp;
@@ -1186,6 +1238,30 @@ class OrderService {
       }
     }
     return updates;
+  }
+
+  /// Boshqaruvchi olgan (yoki o'chirgan) to'lov uchun asosiy kassa
+  /// harakati - bazaning ildiziga nisbatan yo'llar.
+  Map<String, Object?> _kassaPayment({
+    required Order order,
+    required String method,
+    required double amount,
+    required String byEmployeeId,
+    required String byName,
+    required String note,
+  }) {
+    final isCash = method == cashPaymentLabel;
+    return FinanceService.kassaUpdates(
+      db: _db,
+      branchId: _branchId,
+      type: KassaLogType.payment,
+      cash: isCash ? amount : 0,
+      card: isCash ? 0 : amount,
+      byId: byEmployeeId,
+      byName: byName,
+      refId: '${order.id}',
+      note: note,
+    );
   }
 
   /// Buyurtma yangilanishlari va (bo'lsa) kassa yangilanishini bitta
@@ -1245,6 +1321,16 @@ class OrderService {
     };
 
     final cash = <String, Object?>{};
+    if (payment.toKassa) {
+      cash.addAll(_kassaPayment(
+        order: order,
+        method: payment.method,
+        amount: -som(payment.amount),
+        byEmployeeId: byEmployeeId,
+        byName: byName,
+        note: "${order.code} · to'lov o'chirildi",
+      ));
+    }
     if (payment.toCashbox && payment.byEmployeeId.isNotEmpty) {
       cash.addAll(CashService.collectUpdates(
         branchPath: _branchPath,

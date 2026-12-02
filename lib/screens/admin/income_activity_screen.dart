@@ -150,9 +150,8 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
     // Pul ikki manbadan keladi: shu davrda yetkazilgan buyurtmalar va shu
     // davrda yopilgan eski qarzlar (qarz to'lovi o'z sanasiga yoziladi).
     final income = incomeForRange(orders, start, end);
-    final expenseTotal = expenses
-        .where((e) => isWithinRange(e.spentAt, start, end))
-        .fold<double>(0, (sum, e) => sum + e.amount);
+    final expenseTotal = approvedExpenseTotal(
+        expenses.where((e) => isWithinRange(e.spentAt, start, end)));
     final profit = income.total - expenseTotal;
 
     final delivered = deliveredBetween(orders, start, end);

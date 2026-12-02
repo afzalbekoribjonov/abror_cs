@@ -20,6 +20,7 @@ import 'package:gilam_yuvish/models/branch.dart';
 import 'package:gilam_yuvish/models/cash.dart';
 import 'package:gilam_yuvish/models/employee.dart';
 import 'package:gilam_yuvish/models/expense.dart';
+import 'package:gilam_yuvish/models/finance.dart';
 import 'package:gilam_yuvish/models/order.dart';
 import 'package:gilam_yuvish/screens/dashboard/dashboard_screen.dart';
 import 'package:gilam_yuvish/screens/dashboard/dashboard_sources.dart';
@@ -166,6 +167,35 @@ class _FakeSources implements DashboardSources {
   Stream<List<Order>> debts() => Stream.value([
         Order.fromMap('91', {'status': 'yetgazildi', 'debtAmount': 120000}),
         Order.fromMap('92', {'status': 'yetgazildi', 'debtAmount': 75000}),
+      ]);
+
+  @override
+  Stream<KassaBalance> kassa() => Stream.value(
+      KassaBalance.fromMap({'cash': 4250000, 'card': 1830000}));
+
+  @override
+  Stream<List<AdvanceRequest>> advanceRequests() => Stream.value([
+        AdvanceRequest.fromMap('r1', {
+          'employeeId': 'e2',
+          'employeeName': 'Aziza Nazarova',
+          'amount': 300000,
+          'note': 'Oilaviy xarajat',
+          'status': 'pending',
+          'createdAt': _t(11, 5),
+        }),
+      ]);
+
+  @override
+  Stream<List<Expense>> pendingExpenses() => Stream.value([
+        Expense.fromMap('x2', {
+          'title': "Yoqilg'i",
+          'amount': 150000,
+          'spentAt': _t(12),
+          'createdBy': 'e4',
+          'createdByName': 'Rustam Ergashev',
+          'status': 'pending',
+          'source': 'hand',
+        }),
       ]);
 }
 

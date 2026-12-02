@@ -1,10 +1,12 @@
 import '../../models/cash.dart';
 import '../../models/employee.dart';
 import '../../models/expense.dart';
+import '../../models/finance.dart';
 import '../../models/order.dart';
 import '../../services/cash_service.dart';
 import '../../services/employee_service.dart';
 import '../../services/expense_service.dart';
+import '../../services/finance_service.dart';
 import '../../services/order_service.dart';
 
 /// Bosh sahifa ma'lumot manbalari.
@@ -25,6 +27,15 @@ abstract class DashboardSources {
   Stream<List<Handover>> pending();
   Stream<List<Order>> warehouse();
   Stream<List<Order>> debts();
+
+  /// Asosiy kassa.
+  Stream<KassaBalance> kassa();
+
+  /// Tasdiq kutayotgan avans so'rovlari.
+  Stream<List<AdvanceRequest>> advanceRequests();
+
+  /// Xodimlar yozgan, tasdiq kutayotgan chiqimlar.
+  Stream<List<Expense>> pendingExpenses();
 
   /// Boshqa filialning shu davrdagi buyurtmalari - filiallarni
   /// solishtirish uchun.
@@ -64,6 +75,18 @@ class FirebaseDashboardSources implements DashboardSources {
 
   @override
   Stream<List<Order>> debts() => _orders.streamOpenDebts();
+
+  late final _finance = FinanceService();
+
+  @override
+  Stream<KassaBalance> kassa() => _finance.streamKassa();
+
+  @override
+  Stream<List<AdvanceRequest>> advanceRequests() =>
+      _finance.streamPendingRequests();
+
+  @override
+  Stream<List<Expense>> pendingExpenses() => ExpenseService().streamPending();
 
   @override
   Stream<List<Order>> branchOrders(

@@ -24,6 +24,11 @@ abstract final class DbPaths {
   static const staffSecrets = 'staffSecrets';
 
   static String branch(String branchId) => 'b/$branchId';
+
+  /// Filialning moliyasi: asosiy kassa, maosh, avans so'rovlari. `b/`
+  /// dan TASHQARIDA - u yerdagi hamma narsani filialning har bir xodimi
+  /// o'qiy oladi, bu yerda esa xodim faqat o'zinikini ko'radi.
+  static String fin(String branchId) => 'fin/$branchId';
 }
 
 /// Bitta filialning tugunlari.
@@ -44,6 +49,18 @@ class BranchDb {
   DatabaseReference get handovers => db.ref('$path/handovers');
   DatabaseReference get cashbox => db.ref('$path/cashbox');
   DatabaseReference get settings => db.ref('$path/settings');
+
+  /// Chiqim kategoriyalari (boshqaruvchi yaratadi).
+  DatabaseReference get expenseCategories => db.ref('$path/expenseCategories');
+
+  /// Xizmatlar rasmlari va ularning muddati uchun ko'rsatkich.
+  DatabaseReference get photos => db.ref('$path/photos');
+  DatabaseReference get photoIndex => db.ref('$path/photoIndex');
+
+  /// Bazadan o'chirilgan, lekin ImageKit'dan hali o'chirilmagan fayllar
+  /// (web versiyada o'chirilganlar) va oxirgi tozalash vaqti.
+  DatabaseReference get photoTrash => db.ref('$path/photoTrash');
+  DatabaseReference get photoMeta => db.ref('$path/photoMeta');
 
   /// Ishbay narxlari versiyalari (qarang: `PayrollService`).
   DatabaseReference get payroll => db.ref('$path/payroll/versions');

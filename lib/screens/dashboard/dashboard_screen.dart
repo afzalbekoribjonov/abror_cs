@@ -9,6 +9,7 @@ import '../../models/branch.dart';
 import '../../models/cash.dart';
 import '../../models/employee.dart';
 import '../../models/expense.dart';
+import '../../models/finance.dart';
 import '../../models/item_status.dart';
 import '../../models/order.dart';
 import '../../models/order_item.dart';
@@ -21,22 +22,28 @@ import '../../utils/delivery_stats.dart';
 import '../../utils/driver_assignment.dart';
 import '../../utils/money.dart';
 import '../../utils/number_format.dart';
+import '../../utils/sales_stats.dart';
+import '../../utils/staff_stats.dart' show formatUnitVolume;
 import '../../utils/wash_stats.dart';
 import '../../widgets/branch_switcher.dart';
 import '../../widgets/cash_widgets.dart';
+import '../../widgets/metric_list.dart';
 import '../../widgets/order_search_action.dart';
+import '../../widgets/period_picker.dart';
 import '../../widgets/section_menu_action.dart';
 import '../admin/debtors_screen.dart';
 import '../admin/expenses_screen.dart';
 import '../admin/warehouse_screen.dart';
 import '../cash/cash_actions.dart';
 import '../cash/cash_screen.dart';
+import '../cash/finance_actions.dart';
 import '../dispatch/dispatch_screen.dart';
 import '../new_order/new_order_screen.dart';
 import '../work/work_log_list_screen.dart';
 import 'dashboard_orders_screen.dart';
 import 'dashboard_sources.dart';
 import 'dashboard_widgets.dart';
+import 'sales_detail_screen.dart';
 
 /// Boshqaruvchining bosh sahifasi - tanlangan filialning to'liq holati
 /// bitta sahifada.
@@ -84,7 +91,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _branchSubs = <StreamSubscription<Object?>>[];
   Timer? _midnight;
 
-  late DateTime _day = startOfDay(DateTime.now());
+  /// Kalendardan tanlangan davr. Bosh sahifadagi davr ko'rsatkichlari
+  /// (savdo, ishxona faoliyati, jamoa, tushum) shu davr bo'yicha.
+  PeriodSelection _selection = PeriodSelection.today();
+
+  DateTime get _day => _selection.start;
+  DateTime get _end => _selection.end;
+
+  /// Ro'yxat sarlavhalari uchun: "Bugun", "Kecha", "3-dekabr, ..." yoki oy.
+  String get _periodLabel => _selection.title;
 
   List<Order>? _weekOrders;
   List<Expense> _expenses = const [];
@@ -93,6 +108,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Handover> _pending = const [];
   List<Order>? _warehouse;
   List<Order>? _debts;
+  KassaBalance? _kassa;
+  List<AdvanceRequest> _advances = const [];
+  List<Expense> _pendingExpenses = const [];
+  final _periodSubs = <StreamSubscription<Object?>>[];
   final _branchOrders = <String, List<Order>>{};
 
   /// Haftalik grafikda tushum ko'rsatilsinmi (aks holda yuvilgan hajm).
@@ -103,8 +122,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     adminName: widget.currentUserName,
   );
 
-  DateTime get _weekStart =>
-      _day.subtract(const Duration(days: _trendDays - 1));
+  late final _finance = FinanceActions(
+    adminId: widget.currentUserId,
+    adminName: widget.currentUserName,
+  );
+
+  /// Haftalik grafikning oxirgi kuni: tanlangan davr oxiri (kelajakda
+  /// bo'lsa - bugun).
+  DateTime get _trendEnd {
+    final today = startOfDay(DateTime.now());
+    final last = startOfDay(_end);
+    return last.isAfter(today) ? today : last;
+  }
+
+  /// Yuklanadigan oraliq boshi: tanlangan davr va haftalik grafik birga.
+  DateTime get _loadStart {
+    final weekStart =
+        _trendEnd.subtract(const Duration(days: _trendDays - 1));
+    return weekStart.isBefore(_day) ? weekStart : _day;
+  }
 
   @override
   void initState() {
@@ -128,6 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _midnight?.cancel();
     _cancel(_subs);
+    _cancel(_periodSubs);
     _cancel(_branchSubs);
     super.dispose();
   }
@@ -148,18 +185,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
 
   void _listenAll() {
-    final end = endOfDay(_day);
+    _listenPeriod();
     _subs
-      ..add(_listen<List<Order>>(
-          _src.dayOrders(_weekStart, end), (v) => _weekOrders = v))
-      ..add(_listen<List<Expense>>(
-          _src.expenses(_day, end), (v) => _expenses = v))
       ..add(_listen<List<Employee>>(_src.employees(), (v) => _employees = v))
       ..add(_listen<Map<String, CashBalance>>(
           _src.balances(), (v) => _balances = v))
       ..add(_listen<List<Handover>>(_src.pending(), (v) => _pending = v))
       ..add(_listen<List<Order>>(_src.warehouse(), (v) => _warehouse = v))
-      ..add(_listen<List<Order>>(_src.debts(), (v) => _debts = v));
+      ..add(_listen<List<Order>>(_src.debts(), (v) => _debts = v))
+      ..add(_listen<KassaBalance>(_src.kassa(), (v) => _kassa = v))
+      ..add(_listen<List<AdvanceRequest>>(
+          _src.advanceRequests(), (v) => _advances = v))
+      ..add(_listen<List<Expense>>(
+          _src.pendingExpenses(), (v) => _pendingExpenses = v));
+  }
+
+  /// Tanlangan davrga bog'liq oqimlar - davr o'zgarganda qayta ochiladi
+  /// (eskisi yopiladi, ya'ni ortiqcha trafik qolmaydi).
+  void _listenPeriod() {
+    _cancel(_periodSubs);
+    _periodSubs
+      ..add(_listen<List<Order>>(
+          _src.dayOrders(_loadStart, _end), (v) => _weekOrders = v))
+      ..add(_listen<List<Expense>>(
+          _src.expenses(_day, _end), (v) => _expenses = v));
+  }
+
+  void _setSelection(PeriodSelection selection) {
+    if (selection == _selection) return;
+    setState(() {
+      _selection = selection;
+      _weekOrders = null;
+      _expenses = const [];
+    });
+    _listenPeriod();
+    _listenBranches();
   }
 
   /// Boshqa filiallarning bugungi holati - solishtirish kartasi uchun.
@@ -169,7 +229,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     for (final branch in widget.branches) {
       if (branch.id == widget.branch.id) continue;
       _branchSubs.add(_listen<List<Order>>(
-        _src.branchOrders(branch.id, _day, endOfDay(_day)),
+        _src.branchOrders(branch.id, _day, _end),
         (v) => _branchOrders[branch.id] = v,
       ));
     }
@@ -182,14 +242,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final next = startOfDay(now).add(const Duration(days: 1));
     _midnight = Timer(next.difference(now) + const Duration(seconds: 2), () {
       if (!mounted) return;
-      _cancel(_subs);
-      setState(() {
-        _day = startOfDay(DateTime.now());
-        _weekOrders = null;
-        _expenses = const [];
-      });
-      _listenAll();
-      _listenBranches();
+      // "Bugun" tanlangan bo'lsa - yangi kunga o'tiladi; boshqa davr
+      // tanlangan bo'lsa o'zgarmaydi.
+      if (_selection.isDay && isSameDay(_selection.day!, now)) {
+        _setSelection(PeriodSelection.today());
+      } else {
+        setState(() {});
+      }
       _scheduleMidnight();
     });
   }
@@ -225,7 +284,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required List<Order> Function(List<Order> orders) select,
   }) {
     final start = _day;
-    final end = endOfDay(_day);
+    final end = _end;
     _push((_) => DashboardOrdersScreen(
           title: title,
           icon: icon,
@@ -248,6 +307,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           access: _access,
         ));
   }
+
+  void _openSales() => _push((_) => SalesDetailScreen(
+        selection: _selection,
+        source: _src.dayOrders,
+        currentUserId: widget.currentUserId,
+        currentUserName: widget.currentUserName,
+      ));
 
   void _openCash() => _push((_) => CashScreen(
         currentUserId: widget.currentUserId,
@@ -290,14 +356,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
             expenses: _expenses,
             employees: _employees,
             day: _day,
+            until: _end,
           );
-    final trend = week == null ? null : trendOf(week, _day, days: _trendDays);
+    final trend =
+        week == null ? null : trendOf(week, _trendEnd, days: _trendDays);
+    final sales = week == null ? null : salesSummaryOf(week, _day, _end);
+    final activity =
+        week == null ? null : workshopActivityOf(week, _day, _end);
     final unassigned = unassignedCount(widget.orders);
     final desktop = AppLayout.isDesktop(context);
-    // Desktop yon panelidagi "Kassa" yonida so'rovlar soni turadi.
-    DesktopNav.instance.setBadge('cash', _pending.length);
+    // Desktop yon panelidagi "Kassa" va "Chiqimlar" yonida so'rovlar soni.
+    final cashRequests = _pending.length + _advances.length;
+    DesktopNav.instance.setBadge('cash', cashRequests);
+    DesktopNav.instance.setBadge('expenses', _pendingExpenses.length);
+    DesktopNav.instance.setBadge('payroll', _advances.length);
 
-    if (desktop) return _desktopBody(pipeline, day, trend);
+    if (desktop) return _desktopBody(pipeline, day, trend, sales, activity);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -311,6 +385,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               sliver: SliverList.list(
                 children: [
                   ..._alerts(pipeline),
+                  // Biznes uchun eng muhimi birinchi: savdo, keyin sex.
+                  _salesCard(sales),
+                  const SizedBox(height: 16),
+                  _workshopCard(pipeline, activity, day),
+                  const SizedBox(height: 20),
                   // Har bir bo'limga bosh sahifadan bitta yo'l: kunlik
                   // hisobot, daromad va qarzdorlar "Boshqaruv" panelida.
                   _QuickActions(actions: [
@@ -335,13 +414,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       icon: Icons.point_of_sale_rounded,
                       label: 'Kassa',
                       color: AppColors.success,
-                      badge: _pending.length,
+                      badge: cashRequests,
                       onTap: _openCash,
                     ),
                     _QuickAction(
                       icon: Icons.receipt_long_rounded,
                       label: 'Chiqim',
                       color: AppColors.danger,
+                      badge: _pendingExpenses.length,
                       onTap: () => _push((_) => ExpensesScreen(
                             currentUserId: widget.currentUserId,
                             currentUserName: widget.currentUserName,
@@ -349,15 +429,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ]),
                   const SizedBox(height: 24),
+                  _cashCard(day),
+                  const SizedBox(height: 24),
                   _pipelineCard(pipeline),
                   const SizedBox(height: 24),
                   _trendCard(trend),
                   const SizedBox(height: 24),
-                  _productionCard(day),
-                  const SizedBox(height: 24),
                   _teamCard(day),
-                  const SizedBox(height: 24),
-                  _cashCard(day),
                   if (widget.branches.length > 1) ...[
                     const SizedBox(height: 24),
                     _branchesCard(pipeline, day),
@@ -382,6 +460,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     DashboardPipeline pipeline,
     DashboardDay? day,
     List<DayPoint>? trend,
+    SalesSummary? sales,
+    WorkshopActivity? activity,
   ) {
     const gap = SizedBox(height: 24);
     final alerts = _alerts(pipeline);
@@ -406,8 +486,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _servicesCard(day),
                     ];
                     final right = [
-                      _productionCard(day),
-                      gap,
                       _cashCard(day),
                       gap,
                       _teamCard(day),
@@ -422,6 +500,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ...alerts,
+                        // Eng muhimi tepada: savdo va sex ishi yonma-yon.
+                        if (twoColumns)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: _salesCard(sales)),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 4,
+                                child: _workshopCard(pipeline, activity, day),
+                              ),
+                            ],
+                          )
+                        else ...[
+                          _salesCard(sales),
+                          gap,
+                          _workshopCard(pipeline, activity, day),
+                        ],
+                        gap,
                         if (twoColumns)
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,11 +562,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // --------------------------------------------------------------- sarlavha
 
   Widget _hero(DashboardPipeline pipeline, DashboardDay? day) {
-    final theme = Theme.of(context);
     final top = MediaQuery.of(context).padding.top;
     final income = day?.report.income;
-    final washed = day?.washed;
     final desktop = AppLayout.isDesktop(context);
+    final kassa = _kassa;
+
+    final picker = PeriodPickerBar(
+      selection: _selection,
+      onChanged: _setSelection,
+      onDark: true,
+    );
+    final stats = [
+      _GlassStat(
+        value: '${pipeline.active.length}',
+        label: 'Faol buyurtma',
+      ),
+      _GlassStat(
+        value: income == null ? '…' : _compact(income.total),
+        label: _selection.isToday ? 'Bugungi tushum' : 'Tushum',
+      ),
+      _GlassStat(
+        value: kassa == null ? '…' : _compact(kassa.total),
+        label: 'Kassada',
+        onTap: _openCash,
+      ),
+    ];
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
@@ -497,8 +614,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _heroContent(
                 desktop: desktop,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      desktop ? 18 : 12, top + (desktop ? 12 : 6), 6, 22),
+                  padding: EdgeInsets.fromLTRB(desktop ? 18 : 12,
+                      top + (desktop ? 12 : 6), desktop ? 18 : 12, 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -539,79 +656,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 12),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 18, 10, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Bugungi tushum · ${dayLabel(_day)}',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: Colors.white70),
-                            ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                income == null ? '…' : fmtSom(income.total),
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 32,
-                                ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: desktop
+                            ? Row(
+                                children: [
+                                  SizedBox(width: 380, child: picker),
+                                  const SizedBox(width: 16),
+                                  for (var i = 0; i < stats.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 10),
+                                    Expanded(child: stats[i]),
+                                  ],
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  picker,
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      for (var i = 0;
+                                          i < stats.length;
+                                          i++) ...[
+                                        if (i > 0) const SizedBox(width: 8),
+                                        Expanded(child: stats[i]),
+                                      ],
+                                    ],
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _GlassChip(
-                                  icon: Icons.payments_rounded,
-                                  label:
-                                      'Naqd ${formatAmount(income?.cash ?? 0)}',
-                                ),
-                                _GlassChip(
-                                  icon: Icons.credit_card_rounded,
-                                  label:
-                                      'Karta ${formatAmount(income?.card ?? 0)}',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _GlassStat(
-                                    value: '${pipeline.active.length}',
-                                    label: 'Faol buyurtma',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _GlassStat(
-                                    value: washed == null
-                                        ? '…'
-                                        : washed.squareMeters > 0
-                                            ? '${compactQuantity(washed.squareMeters)} m²'
-                                            : '${washed.itemCount} ta',
-                                    label: 'Bugun yuvildi',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _GlassStat(
-                                    value: day == null
-                                        ? '…'
-                                        : '${day.report.deliveredOrders.length}',
-                                    label: 'Topshirildi',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
                     ],
                   ),
@@ -621,6 +696,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+
+  /// Ixcham summa (manfiy bo'lsa minus bilan): "1.3 mln", "-250 ming".
+  static String _compact(double value) =>
+      value < 0 ? '-${compactSom(-value)}' : compactSom(value);
 
   /// Desktopda sarlavha foni butun enni egallaydi, ichidagi ma'lumot esa
   /// pastdagi kartalar bilan bir chiziqda turadi.
@@ -885,7 +964,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             valueLabel: _chartIncome
                                 ? compactSom(d.income)
                                 : compactQuantity(d.washed.squareMeters),
-                            highlighted: isSameDay(d.day, _day),
+                            highlighted: isSameDay(d.day, _trendEnd),
                           ),
                       ],
                     ),
@@ -896,160 +975,253 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ---------------------------------------------------- bugungi ishlab chiqarish
+  // ------------------------------------------------------------------ savdo
 
-  Widget _productionCard(DashboardDay? day) {
-    const header = SectionTitle(title: 'Bugungi ish');
+  Widget _salesCard(SalesSummary? s) {
+    final title = _selection.isToday ? 'Bugungi savdo' : 'Savdo';
+    final subtitle = _selection.isToday
+        ? 'Sexga kelgan xizmatlar bo\'yicha'
+        : '${_selection.fullLabel} · sexga kelganlar';
+    if (s == null) {
+      return MetricListCard(
+        title: title,
+        subtitle: subtitle,
+        icon: Icons.trending_up_rounded,
+        color: AppColors.success,
+        rows: const [_Loading()],
+      );
+    }
+    const maxRows = 6;
+    final rows = s.rows;
+    return MetricListCard(
+      title: title,
+      subtitle: subtitle,
+      icon: Icons.trending_up_rounded,
+      color: AppColors.success,
+      onTap: _openSales,
+      rows: [
+        MetricRow(
+          icon: Icons.note_add_rounded,
+          color: AppColors.primary,
+          label: 'Yangi zakaz',
+          value: '${s.newOrders.length} ta',
+          caption: s.arrived.isEmpty
+              ? null
+              : 'sexga keldi: ${s.arrived.length} ta buyurtma',
+        ),
+        if (rows.isEmpty)
+          const MetricRow(
+            color: AppColors.statusWarehouse,
+            label: 'Sexga hali xizmat kelmagan',
+            value: '—',
+            dense: true,
+          )
+        else
+          for (final r in rows.take(maxRows))
+            MetricRow(
+              color: AppColors.statusWashing,
+              label: r.name,
+              value: '${r.value} keldi',
+              valueCaption: r.revenue > 0
+                  ? fmtSom(r.revenue)
+                  : 'narxi o\'lchangach',
+              dense: true,
+            ),
+        if (rows.length > maxRows)
+          MetricRow(
+            color: AppColors.statusWarehouse,
+            label: 'Yana ${rows.length - maxRows} ta xizmat turi',
+            value: 'Batafsil',
+            dense: true,
+            onTap: _openSales,
+          ),
+      ],
+      total: MetricTotalRow(
+        label: 'Jami savdo',
+        value: fmtSom(s.total),
+        color: AppColors.success,
+        caption: s.prepaidTotal > 0
+            ? 'Oldindan olingan: ${fmtSom(s.prepaidTotal)}'
+            : null,
+      ),
+    );
+  }
+
+  // ------------------------------------------------------ ishxona faoliyati
+
+  Widget _workshopCard(
+    DashboardPipeline p,
+    WorkshopActivity? a,
+    DashboardDay? day,
+  ) {
+    final queue = p.washingVolume;
+    final rows = <Widget>[
+      MetricRow(
+        icon: Icons.hourglass_top_rounded,
+        color: AppColors.warning,
+        label: 'Navbatda',
+        caption: _volCaption(queue, live: true),
+        value: _vol(queue),
+        onTap: queue.isEmpty
+            ? null
+            : () => _openActive(
+                  title: 'Yuvish navbatida',
+                  icon: Icons.hourglass_top_rounded,
+                  color: AppColors.warning,
+                  select: (p) => p.washing,
+                  itemsOf: _itemsWhere((i) =>
+                      i.status == ItemStatus.yuvilmoqda ||
+                      i.status == ItemStatus.qaytaYuvildi),
+                ),
+      ),
+    ];
+    if (a == null) {
+      rows.add(const _Loading());
+    } else {
+      final orders = _weekOrders ?? const <Order>[];
+      final pickups = orders.where((o) {
+        final h = pickupEntryOf(o);
+        return h != null && isWithinRange(h.at, _day, _end);
+      }).toList();
+      final rework = day?.reworkLog ?? const <WorkLogEntry>[];
+      final returned = day?.report.returnedOrders ?? const <Order>[];
+      rows.addAll([
+        MetricRow(
+          icon: Icons.local_laundry_service_rounded,
+          color: AppColors.statusWashing,
+          label: 'Yuvildi',
+          caption: _volCaption(a.washed),
+          value: _vol(a.washed),
+          onTap: a.washLog.isEmpty
+              ? null
+              : () => _openWorkLog(
+                  '$_periodLabel yuvilgan', a.washLog, WorkStage.yuvildi),
+        ),
+        MetricRow(
+          icon: Icons.inventory_2_rounded,
+          color: AppColors.statusReadyDelivery,
+          label: 'Qadoqlandi',
+          caption: _volCaption(a.packed),
+          value: _vol(a.packed),
+          onTap: a.packLog.isEmpty
+              ? null
+              : () => _openWorkLog('$_periodLabel qadoqlangan', a.packLog,
+                  WorkStage.qadoqlandi),
+        ),
+        MetricRow(
+          icon: Icons.task_alt_rounded,
+          color: AppColors.statusDelivered,
+          label: 'Yetgazildi',
+          value: '${a.delivered.length} ta zakaz',
+          valueCaption: fmtSom(a.deliveredTotal),
+          onTap: a.delivered.isEmpty
+              ? null
+              : () => _openDay(
+                    title: '$_periodLabel topshirilgan',
+                    icon: Icons.task_alt_rounded,
+                    color: AppColors.statusDelivered,
+                    select: (orders) => deliveredBetween(orders, _day, _end),
+                  ),
+        ),
+        MetricRow(
+          icon: Icons.move_to_inbox_rounded,
+          color: AppColors.statusPickup,
+          label: 'Olib kelindi',
+          value: '${pickups.length} ta zakaz',
+          dense: true,
+          onTap: pickups.isEmpty
+              ? null
+              : () => _openDay(
+                    title: '$_periodLabel olib kelingan',
+                    icon: Icons.move_to_inbox_rounded,
+                    color: AppColors.statusPickup,
+                    select: (orders) => orders.where((o) {
+                      final h = pickupEntryOf(o);
+                      return h != null && isWithinRange(h.at, _day, _end);
+                    }).toList(),
+                  ),
+        ),
+        if (rework.isNotEmpty)
+          MetricRow(
+            icon: Icons.replay_rounded,
+            color: AppColors.danger,
+            label: 'Qayta yuvishga qaytdi',
+            value: '${rework.length} ta',
+            dense: true,
+            onTap: () => _openWorkLog(
+                'Qayta yuvishga qaytarilgan', rework, WorkStage.yuvildi),
+          ),
+        if (returned.isNotEmpty)
+          MetricRow(
+            icon: Icons.assignment_return_rounded,
+            color: AppColors.danger,
+            label: 'Mijoz qaytardi',
+            value: '${returned.length} ta zakaz',
+            dense: true,
+            onTap: () => _openDay(
+              title: '$_periodLabel qaytarilgan',
+              icon: Icons.assignment_return_rounded,
+              color: AppColors.danger,
+              select: (orders) => orders
+                  .where((o) =>
+                      o.returnedAt != null &&
+                      isWithinRange(o.returnedAt!, _day, _end))
+                  .toList(),
+            ),
+          ),
+      ]);
+    }
+    return MetricListCard(
+      title: 'Ishxona faoliyati',
+      subtitle: _selection.fullLabel,
+      icon: Icons.factory_rounded,
+      color: AppColors.statusWashing,
+      rows: rows,
+    );
+  }
+
+  /// Hajm: "45 m² | 5 dona | 3 m"; faqat o'lchanmaganlar bo'lsa - "4 ta".
+  static String _vol(ItemVolume v) {
+    if (v.isEmpty) return '0';
+    if (v.volumes.isEmpty) return '${v.itemCount} ta';
+    return v.volumes
+        .map((x) => formatUnitVolume(x.quantity, x.unit))
+        .join(' | ');
+  }
+
+  static String? _volCaption(ItemVolume v, {bool live = false}) {
+    if (v.isEmpty) return live ? 'navbat bo\'sh' : null;
+    final measured = v.volumes.fold<int>(0, (s, x) => s + x.itemCount);
+    final rest = v.itemCount - measured;
+    return [
+      '${v.itemCount} ta xizmat',
+      if (rest > 0 && v.volumes.isNotEmpty) '$rest tasi o\'lchanmagan',
+    ].join(' · ');
+  }
+
+  // ------------------------------------------------------------------ jamoa
+
+  Widget _teamCard(DashboardDay? day) {
+    final header = SectionTitle(
+      title: 'Jamoa',
+      subtitle: _selection.isToday ? 'Bugungi natijalar' : _selection.fullLabel,
+    );
     if (day == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [header, const AppCard(child: _Loading())],
       );
     }
-    final report = day.report;
-    final end = endOfDay(_day);
-    final pickups = (_weekOrders ?? const <Order>[]).where((o) {
-      final h = pickupEntryOf(o);
-      return h != null && isWithinRange(h.at, _day, end);
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        AppCard(
-          padding: const EdgeInsets.fromLTRB(8, 14, 8, 10),
-          child: Column(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _BigMetric(
-                    icon: Icons.local_laundry_service_rounded,
-                    color: AppColors.statusWashing,
-                    value: day.washed.squareMeters > 0
-                        ? '${compactQuantity(day.washed.squareMeters)} m²'
-                        : '${day.washed.itemCount}',
-                    label: 'Yuvildi',
-                    caption: _countCaption(day.washed),
-                    onTap: () => _openWorkLog(
-                        'Bugun yuvilgan', day.washLog, WorkStage.yuvildi),
-                  ),
-                  _BigMetric(
-                    icon: Icons.inventory_2_rounded,
-                    color: AppColors.statusReadyDelivery,
-                    value: day.packaged.squareMeters > 0
-                        ? '${compactQuantity(day.packaged.squareMeters)} m²'
-                        : '${day.packaged.itemCount}',
-                    label: 'Qadoqlandi',
-                    caption: _countCaption(day.packaged),
-                    onTap: () => _openWorkLog(
-                        'Bugun qadoqlangan', day.packLog, WorkStage.qadoqlandi),
-                  ),
-                  _BigMetric(
-                    icon: Icons.replay_rounded,
-                    color: AppColors.danger,
-                    value: '${day.reworkLog.length}',
-                    label: 'Qayta yuvish',
-                    caption: 'xizmat',
-                    onTap: () => _openWorkLog('Qayta yuvishga qaytarilgan',
-                        day.reworkLog, WorkStage.yuvildi),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Divider(height: 1, color: context.colorBorder),
-              ),
-              Row(
-                children: [
-                  _SmallMetric(
-                    value: report.createdOrders.length,
-                    label: 'Yangi',
-                    onTap: () => _openDay(
-                      title: 'Bugun ochilgan',
-                      icon: Icons.note_add_rounded,
-                      color: AppColors.primary,
-                      select: (orders) => orders
-                          .where((o) =>
-                              !o.isCancelled &&
-                              isWithinRange(o.createdAt, _day, end))
-                          .toList()
-                        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
-                    ),
-                  ),
-                  _SmallMetric(
-                    value: pickups.length,
-                    label: 'Olib kelindi',
-                    onTap: () => _openDay(
-                      title: 'Bugun olib kelingan',
-                      icon: Icons.move_to_inbox_rounded,
-                      color: AppColors.statusPickup,
-                      select: (orders) => orders.where((o) {
-                        final h = pickupEntryOf(o);
-                        return h != null && isWithinRange(h.at, _day, end);
-                      }).toList(),
-                    ),
-                  ),
-                  _SmallMetric(
-                    value: report.deliveredOrders.length,
-                    label: 'Topshirildi',
-                    onTap: () => _openDay(
-                      title: 'Bugun topshirilgan',
-                      icon: Icons.task_alt_rounded,
-                      color: AppColors.statusDelivered,
-                      select: (orders) => deliveredBetween(orders, _day, end),
-                    ),
-                  ),
-                  _SmallMetric(
-                    value: report.returnedOrders.length,
-                    label: 'Qaytarildi',
-                    alert: report.returnedOrders.isNotEmpty,
-                    onTap: () => _openDay(
-                      title: 'Bugun qaytarilgan',
-                      icon: Icons.assignment_return_rounded,
-                      color: AppColors.danger,
-                      select: (orders) => orders
-                          .where((o) =>
-                              o.returnedAt != null &&
-                              isWithinRange(o.returnedAt!, _day, end))
-                          .toList(),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  static String _countCaption(ItemVolume v) {
-    final others = v.volumes
-        .where((x) => x.unit.key != 'm2')
-        .map((x) => formatVolume(x.quantity, x.unit));
-    return ['${v.itemCount} xizmat', ...others].join(' · ');
-  }
-
-  // ------------------------------------------------------------------ jamoa
-
-  Widget _teamCard(DashboardDay? day) {
-    const header = SectionTitle(title: 'Jamoa', subtitle: 'Bugungi natijalar');
-    if (day == null) {
-      return const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, AppCard(child: _Loading())],
-      );
-    }
     if (day.employees.isEmpty) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
           DashEmpty(
             icon: Icons.groups_outlined,
-            text: 'Bugun hali ish belgilanmagan',
+            text: _selection.isToday
+                ? 'Bugun hali ish belgilanmagan'
+                : 'Bu davrda ish belgilanmagan',
           ),
         ],
       );
@@ -1108,17 +1280,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..sort((a, b) => b.total.compareTo(a.total));
     final total = inHand.fold<double>(0, (s, b) => s + b.total);
     final pendingIds = {for (final h in _pending) h.employeeId};
+    final income = day?.report.income.total ?? 0;
     final expenses = day?.report.expenseTotal ?? 0;
-    final net = (day?.report.income.total ?? 0) - expenses;
+    final net = income - expenses;
     final debts = _debts;
     final debtSum = debts == null
         ? 0.0
         : som(debts.fold<double>(0, (s, o) => s + o.debtAmount));
+    final kassa = _kassa;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(title: 'Kassa'),
+        SectionTitle(
+          title: 'Kassa',
+          actionLabel: 'Ochish',
+          onAction: _openCash,
+        ),
+        for (final r in _advances) ...[
+          AdvanceRequestCard(
+            request: r,
+            onApprove: () => _finance.approveAdvance(context, r, kassa: _kassa),
+            onReject: () => _finance.rejectAdvance(context, r),
+          ),
+          const SizedBox(height: 10),
+        ],
         for (final h in _pending) ...[
           HandoverRequestCard(
             handover: h,
@@ -1132,28 +1318,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Asosiy kassa - bosib turilsa 0 ga tushirish oynasi.
+              InkWell(
+                onTap: _openCash,
+                onLongPress: kassa == null
+                    ? null
+                    : () => _finance.resetKassa(context, kassa),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+                  child: Row(
+                    children: [
+                      const IconBubble(
+                        icon: Icons.account_balance_rounded,
+                        color: AppColors.success,
+                        size: 44,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Asosiy kassa',
+                                style: theme.textTheme.bodySmall),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                kassa == null ? '…' : fmtSom(kassa.total),
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: (kassa?.total ?? 0) < 0
+                                      ? AppColors.danger
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            if (kassa != null)
+                              Text(
+                                'naqd ${formatAmount(kassa.cash)} · '
+                                'karta ${formatAmount(kassa.card)}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded,
+                          color: context.colorTextSecondary),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: context.colorBorder),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                 child: Row(
                   children: [
-                    const IconBubble(
-                      icon: Icons.account_balance_wallet_rounded,
-                      color: AppColors.success,
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Xodimlar qo\'lida',
-                              style: theme.textTheme.bodySmall),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(fmtSom(total),
-                                style: theme.textTheme.titleLarge),
-                          ),
-                        ],
+                      child: Text('Xodimlar qo\'lida',
+                          style: theme.textTheme.titleSmall),
+                    ),
+                    Text(
+                      fmtSom(total),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: hasMoney(total) ? AppColors.warning : null,
                       ),
                     ),
                   ],
@@ -1181,12 +1409,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Expanded(
                       child: _LabeledAmount(
-                        label: 'Bugungi chiqim',
+                        label: 'Tushum',
+                        value: fmtSom(income),
+                        color: AppColors.success,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _LabeledAmount(
+                        label: 'Chiqim',
                         value: fmtSom(expenses),
                         color: AppColors.danger,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: _LabeledAmount(
                         label: 'Sof qoldiq',
@@ -1214,6 +1450,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            'Tushum, chiqim va sof qoldiq - ${_selection.fullLabel.toLowerCase()} '
+            'bo\'yicha. Asosiy kassani bosib tursangiz - 0 ga tushirish.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
       ],
     );
   }
@@ -1236,7 +1480,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         income = null;
       } else {
         active = orders.where(isActiveOrder).length;
-        income = incomeForRange(orders, _day, endOfDay(_day)).total;
+        income = incomeForRange(orders, _day, _end).total;
       }
       rows.add(InkWell(
         onTap: isCurrent || widget.onSelectBranch == null
@@ -1309,7 +1553,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(title: 'Filiallar', subtitle: 'Bugungi tushum'),
+        SectionTitle(
+          title: 'Filiallar',
+          subtitle: 'Tushum · ${_selection.fullLabel}',
+        ),
         AppCard(
           padding: EdgeInsets.zero,
           child: Column(
@@ -1331,25 +1578,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Har bir xizmat turi bo'yicha bugungi ish: nechta buyurtma olindi,
   /// sexga keldi, yuvildi va qadoqlandi.
   Widget _servicesCard(DashboardDay? day) {
-    const header = SectionTitle(
+    final header = SectionTitle(
       title: 'Xizmatlar bo\'yicha',
-      subtitle: 'Bugungi buyurtma va sexdagi ish',
+      subtitle: 'Buyurtma va sexdagi ish · ${_selection.fullLabel}',
     );
     if (day == null) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, AppCard(child: _Loading())],
+        children: [header, const AppCard(child: _Loading())],
       );
     }
     final services = day.services;
     if (services.isEmpty) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          DashEmpty(
+          const DashEmpty(
             icon: Icons.layers_outlined,
-            text: 'Bugun hali xizmatlar bo\'yicha ish yo\'q',
+            text: 'Bu davrda xizmatlar bo\'yicha ish yo\'q',
           ),
         ],
       );
@@ -1415,49 +1662,17 @@ class _Glow extends StatelessWidget {
   }
 }
 
-class _GlassChip extends StatelessWidget {
-  const _GlassChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: AppColors.brandLime),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 12.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _GlassStat extends StatelessWidget {
-  const _GlassStat({required this.value, required this.label});
+  const _GlassStat({required this.value, required this.label, this.onTap});
 
   final String value;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    final box = Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.12),
@@ -1486,6 +1701,15 @@ class _GlassStat extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return box;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: box,
       ),
     );
   }
@@ -1743,106 +1967,6 @@ class _ChartToggle extends StatelessWidget {
           seg('Yuvish', !income, false),
           seg('Tushum', income, true),
         ],
-      ),
-    );
-  }
-}
-
-class _BigMetric extends StatelessWidget {
-  const _BigMetric({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-    required this.caption,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-  final String caption;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconBubble(icon: icon, color: color, size: 32),
-              const SizedBox(height: 10),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value, style: theme.textTheme.titleLarge),
-              ),
-              Text(
-                label,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                caption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallMetric extends StatelessWidget {
-  const _SmallMetric({
-    required this.value,
-    required this.label,
-    required this.onTap,
-    this.alert = false,
-  });
-
-  final int value;
-  final String label;
-  final VoidCallback onTap;
-  final bool alert;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            children: [
-              Text(
-                '$value',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: alert ? AppColors.danger : null,
-                ),
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -73,8 +73,22 @@ abstract class AppTheme {
             fontWeight: FontWeight.w700,
             color: textPrimary,
           ),
-          bodyMedium: baseTextTheme.bodyMedium?.copyWith(color: textPrimary),
-          bodySmall: baseTextTheme.bodySmall?.copyWith(color: textSecondary),
+          // Oddiy matn 500 qalinlikda: 400 (Regular) Manrope kompyuter
+          // ekranida, ayniqsa brauzerda, xira va ingichka ko'rinardi.
+          bodyLarge: baseTextTheme.bodyLarge
+              ?.copyWith(color: textPrimary, fontWeight: FontWeight.w500),
+          bodyMedium: baseTextTheme.bodyMedium
+              ?.copyWith(color: textPrimary, fontWeight: FontWeight.w500),
+          bodySmall: baseTextTheme.bodySmall?.copyWith(
+            color: textSecondary,
+            fontWeight: FontWeight.w500,
+            fontSize: 12.5,
+            height: 1.35,
+          ),
+          labelMedium: baseTextTheme.labelMedium
+              ?.copyWith(fontWeight: FontWeight.w600, color: textPrimary),
+          labelSmall: baseTextTheme.labelSmall
+              ?.copyWith(fontWeight: FontWeight.w600, color: textSecondary),
           labelLarge: baseTextTheme.labelLarge
               ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.1),
         );
@@ -145,7 +159,7 @@ abstract class AppTheme {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.danger, width: 1.6),
         ),
-        hintStyle: TextStyle(color: textSecondary),
+        hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.7)),
         prefixIconColor: textSecondary,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

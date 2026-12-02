@@ -27,9 +27,11 @@ abstract class AppColors {
   static const Color bgLight = Color(0xFFF3F6FA);
   static const Color surfaceLight = Color(0xFFFFFFFF);
   static const Color surfaceMutedLight = Color(0xFFEEF2F7);
-  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color borderLight = Color(0xFFDDE4ED);
   static const Color textPrimaryLight = Color(0xFF0F1B2D);
-  static const Color textSecondaryLight = Color(0xFF64748B);
+  // Ikkinchi darajali matn ham aniq o'qilishi kerak (ayniqsa kompyuter
+  // ekranida): oq fonda kontrast 7:1 dan yuqori.
+  static const Color textSecondaryLight = Color(0xFF475569);
 
   // Neutral - dark
   static const Color bgDark = Color(0xFF0A111E);
@@ -37,7 +39,7 @@ abstract class AppColors {
   static const Color surfaceMutedDark = Color(0xFF18233A);
   static const Color borderDark = Color(0xFF223050);
   static const Color textPrimaryDark = Color(0xFFE7EEF8);
-  static const Color textSecondaryDark = Color(0xFF94A3B8);
+  static const Color textSecondaryDark = Color(0xFFAAB6C8);
 
   // Ish bosqichlari (ikkala temada ham bir xil, urg'u uchun)
   static const Color statusPickup = Color(0xFFF59E0B); // olib kelish

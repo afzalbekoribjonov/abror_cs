@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../layout/app_layout.dart';
 import '../models/staff_access.dart';
 import '../models/staff_permission.dart';
-import '../models/work_section.dart';
-import '../screens/activity/my_activity_screen.dart';
 import '../screens/admin/admin_home_screen.dart';
 import '../screens/admin/debtors_screen.dart';
 import '../screens/admin/dispatchers_screen.dart';
@@ -12,6 +10,7 @@ import '../screens/admin/expenses_screen.dart';
 import '../screens/admin/income_activity_screen.dart';
 import '../screens/admin/warehouse_screen.dart';
 import '../screens/customers/customer_history_screen.dart';
+import '../screens/salary/employee_salary_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../theme/app_colors.dart';
 import 'logout_action.dart';
@@ -41,22 +40,22 @@ class SectionMenuAction extends StatelessWidget {
   /// ko'rsatilmaydi.
   List<_MenuEntry> _entries(BuildContext context) {
     return [
-      // Pul qabul qila oladigan har bir xodim: qo'lidagi pul va kassaga
-      // topshirish shu sahifada.
-      if (access.has(WorkSection.yetgazma) ||
-          access.can(StaffPermission.debtors))
-        _MenuEntry(
-          icon: Icons.account_balance_wallet_rounded,
-          label: 'Mening faoliyatim',
-          onTap: () => _open(
-            context,
-            (_) => MyActivityScreen(
-              currentUserId: currentUserId,
-              currentUserName: currentUserName,
-              access: access,
-            ),
+      // Faoliyat, qo'ldagi pul va kassaga topshirish - "Asosiy" bo'limida.
+      // Bu yerda oylik hisobining batafsil sahifasi.
+      _MenuEntry(
+        icon: Icons.account_balance_wallet_rounded,
+        label: 'Daromadim',
+        onTap: () => _open(
+          context,
+          (_) => EmployeeSalaryScreen(
+            employeeId: currentUserId,
+            employeeName: currentUserName,
+            currentUserId: currentUserId,
+            currentUserName: currentUserName,
+            readOnly: true,
           ),
         ),
+      ),
       if (access.can(StaffPermission.reports))
         _MenuEntry(
           icon: Icons.insights_rounded,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../branding/logo.dart';
+import '../../layout/desktop_nav.dart';
 import '../../services/workspace.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/logout_action.dart';
@@ -27,35 +28,83 @@ class AdminHomeScreen extends StatelessWidget {
     final AdminUser user = (id: currentUserId, name: currentUserName);
     return Scaffold(
       appBar: AppBar(title: const Text('Boshqaruv')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-            16, 4, 16, 28 + MediaQuery.of(context).padding.bottom),
-        children: [
-          _ProfileCard(login: currentUserName),
-          for (final group in adminGroups) ...[
+      // So'rovlar soni (kassa, chiqim, avans) bosh sahifa yangilaganda
+      // shu yerda ham darhol ko'rinadi.
+      body: ListenableBuilder(
+        listenable: DesktopNav.instance,
+        builder: (context, _) => ListView(
+          padding: EdgeInsets.fromLTRB(
+              16, 4, 16, 28 + MediaQuery.of(context).padding.bottom),
+          children: [
+            _ProfileCard(login: currentUserName),
+            for (final group in adminGroups) ...[
+              const SizedBox(height: 24),
+              SectionTitle(title: group.title),
+              NavGroup(children: [
+                for (final item in group.items)
+                  NavRow(
+                    icon: item.icon,
+                    color: item.color,
+                    title: item.title,
+                    subtitle: item.subtitle,
+                    trailing: _badgeFor(context, item.id),
+                    onTap: () => Navigator.of(context).push(item.route(user)),
+                  ),
+              ]),
+            ],
             const SizedBox(height: 24),
-            SectionTitle(title: group.title),
             NavGroup(children: [
-              for (final item in group.items)
-                NavRow(
-                  icon: item.icon,
-                  color: item.color,
-                  title: item.title,
-                  subtitle: item.subtitle,
-                  onTap: () => Navigator.of(context).push(item.route(user)),
-                ),
+              NavRow(
+                icon: Icons.logout_rounded,
+                color: AppColors.danger,
+                title: 'Tizimdan chiqish',
+                onTap: () => LogoutAction.confirmAndLogout(context),
+              ),
             ]),
           ],
-          const SizedBox(height: 24),
-          NavGroup(children: [
-            NavRow(
-              icon: Icons.logout_rounded,
-              color: AppColors.danger,
-              title: 'Tizimdan chiqish',
-              onTap: () => LogoutAction.confirmAndLogout(context),
-            ),
-          ]),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// So'rov bo'lsa - qizil son va strelka; bo'lmasa null (oddiy strelka).
+Widget? _badgeFor(BuildContext context, String id) {
+  final count = DesktopNav.instance.badgeOf(id);
+  if (count <= 0) return null;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _CountBadge(count),
+      Icon(Icons.chevron_right_rounded, color: context.colorTextSecondary),
+    ],
+  );
+}
+
+/// Qatordagi qizil son (tasdiq kutayotgan so'rovlar).
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 8, right: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      constraints: const BoxConstraints(minWidth: 22),
+      decoration: BoxDecoration(
+        color: AppColors.danger,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
+        ),
       ),
     );
   }

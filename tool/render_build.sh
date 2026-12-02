@@ -42,6 +42,19 @@ echo "==> Yig'ish"
 # --no-web-resources-cdn: chizish dvigateli (CanvasKit) Google CDN'idan
 # emas, saytning o'zidan beriladi - tashqi manbaga bog'liqlik kamayadi va
 # xavfsizlik siyosati qat'iyroq bo'ladi.
-flutter build web --release --no-web-resources-cdn
+#
+# Xizmat rasmlari (ImageKit) kaliti repozitoriyda yo'q - Render'da
+# IMAGEKIT_PRIVATE_KEY muhit o'zgaruvchisidan, kompyuterda esa
+# config/imagekit.json faylidan olinadi. Ikkalasi ham bo'lmasa sayt
+# rasmsiz yig'iladi (rasm tugmalari o'chiq turadi).
+DEFINES=()
+if [ -n "${IMAGEKIT_PRIVATE_KEY:-}" ]; then
+  DEFINES+=("--dart-define=IMAGEKIT_PRIVATE_KEY=$IMAGEKIT_PRIVATE_KEY")
+elif [ -f config/imagekit.json ]; then
+  DEFINES+=("--dart-define-from-file=config/imagekit.json")
+else
+  echo "==> OGOHLANTIRISH: IMAGEKIT_PRIVATE_KEY berilmagan - rasm funksiyasi o'chiq"
+fi
+flutter build web --release --no-web-resources-cdn "${DEFINES[@]}"
 
 echo "==> Tayyor: build/web"

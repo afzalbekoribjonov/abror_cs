@@ -77,6 +77,27 @@ List<String> webConfigProblems() {
         'kerak.');
   }
 
+  // Xizmat rasmlari (ImageKit): ko'rsatish va yuklash manzillari
+  // xavfsizlik siyosatida ochiq bo'lishi shart, aks holda brauzer
+  // rasmlarni jim bloklaydi.
+  final csp = RegExp(r'Content-Security-Policy\s+value: "([^"]+)"')
+          .firstMatch(render)
+          ?.group(1) ??
+      '';
+  String directive(String name) =>
+      RegExp('$name ([^;]*)').firstMatch(csp)?.group(1) ?? '';
+  if (!directive('img-src').contains('https://ik.imagekit.io')) {
+    problems.add("render.yaml: img-src da https://ik.imagekit.io yo'q "
+        "(xizmat rasmlari ko'rinmaydi).");
+  }
+  final connect = directive('connect-src');
+  for (final host in ['https://ik.imagekit.io', 'https://upload.imagekit.io']) {
+    if (!connect.contains(host)) {
+      problems.add("render.yaml: connect-src da $host yo'q "
+          '(xizmat rasmlari ishlamaydi).');
+    }
+  }
+
   return problems;
 }
 

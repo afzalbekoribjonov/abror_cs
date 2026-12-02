@@ -46,3 +46,6 @@ app.*.map.json
 
 # Claude Code mahalliy sozlamalari
 .claude/
+
+# ImageKit maxfiy kaliti - repozitoriyga TUSHMAYDI (namuna: config/imagekit.example.json)
+/config/imagekit.json

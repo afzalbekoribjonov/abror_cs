@@ -20,10 +20,14 @@ class PeriodPickerBar extends StatelessWidget {
     super.key,
     required this.selection,
     required this.onChanged,
+    this.onDark = false,
   });
 
   final PeriodSelection selection;
   final ValueChanged<PeriodSelection> onChanged;
+
+  /// Ko'k (gradient) fon ustida - shaffof "shisha" ko'rinish.
+  final bool onDark;
 
   Future<void> _open(BuildContext context) async {
     final picked = await showPeriodPicker(context, initial: selection);
@@ -33,16 +37,24 @@ class PeriodPickerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fg = onDark ? Colors.white : context.colorTextPrimary;
+    final muted = onDark ? Colors.white70 : context.colorTextSecondary;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: context.softShadow,
+        boxShadow: onDark ? null : context.softShadow,
       ),
       child: Material(
-        color: context.colorSurface,
+        color: onDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : context.colorSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: context.colorBorder),
+          side: BorderSide(
+            color: onDark
+                ? Colors.white.withValues(alpha: 0.24)
+                : context.colorBorder,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Row(
@@ -50,6 +62,7 @@ class PeriodPickerBar extends StatelessWidget {
             _StepButton(
               icon: Icons.chevron_left_rounded,
               tooltip: selection.isMonth ? 'Oldingi oy' : 'Oldingi kun',
+              onDark: onDark,
               onTap: () => onChanged(selection.previous()),
             ),
             Expanded(
@@ -64,7 +77,9 @@ class PeriodPickerBar extends StatelessWidget {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: onDark
+                              ? Colors.white.withValues(alpha: 0.18)
+                              : AppColors.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: Icon(
@@ -72,7 +87,9 @@ class PeriodPickerBar extends StatelessWidget {
                               ? Icons.calendar_month_rounded
                               : Icons.today_rounded,
                           size: 18,
-                          color: theme.colorScheme.primary,
+                          color: onDark
+                              ? AppColors.brandLime
+                              : theme.colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -90,13 +107,15 @@ class PeriodPickerBar extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                        ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: fg,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 2),
                                 Icon(Icons.expand_more_rounded,
-                                    size: 18,
-                                    color: context.colorTextSecondary),
+                                    size: 18, color: muted),
                               ],
                             ),
                             Text(
@@ -104,7 +123,7 @@ class PeriodPickerBar extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall
-                                  ?.copyWith(fontSize: 11.5),
+                                  ?.copyWith(fontSize: 11.5, color: muted),
                             ),
                           ],
                         ),
@@ -117,6 +136,7 @@ class PeriodPickerBar extends StatelessWidget {
             _StepButton(
               icon: Icons.chevron_right_rounded,
               tooltip: selection.isMonth ? 'Keyingi oy' : 'Keyingi kun',
+              onDark: onDark,
               onTap:
                   selection.hasNext ? () => onChanged(selection.next()) : null,
             ),
@@ -128,11 +148,17 @@ class PeriodPickerBar extends StatelessWidget {
 }
 
 class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.tooltip, this.onTap});
+  const _StepButton({
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+    this.onDark = false,
+  });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -140,8 +166,8 @@ class _StepButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       icon: Icon(icon),
-      color: context.colorTextPrimary,
-      disabledColor: context.colorBorder,
+      color: onDark ? Colors.white : context.colorTextPrimary,
+      disabledColor: onDark ? Colors.white30 : context.colorBorder,
     );
   }
 }

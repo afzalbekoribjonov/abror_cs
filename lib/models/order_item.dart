@@ -24,6 +24,7 @@ class OrderItem {
     this.deliveredByName,
     this.reworkCount = 0,
     this.customProduct,
+    this.photoCount = 0,
   });
 
   factory OrderItem.fromMap(String key, Map<dynamic, dynamic> map) {
@@ -71,6 +72,7 @@ class OrderItem {
       deliveredByName: map['deliveredByName'] as String?,
       reworkCount: (map['reworkCount'] as num?)?.toInt() ?? 0,
       customProduct: custom is Map ? Product.fromMap(productId, custom) : null,
+      photoCount: (map['photoCount'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -116,6 +118,10 @@ class OrderItem {
   /// Ro'yxatda yo'q, qo'lda kiritilgan xizmat - hisoblash usuli va narxi
   /// shu yerda. Ro'yxatdagi xizmatda null.
   final Product? customProduct;
+
+  /// Xizmatga biriktirilgan rasmlar soni (yuvishdan oldin + keyin).
+  /// Rasmlar o'zi alohida tugunda (`photos`) saqlanadi.
+  final int photoCount;
 
   bool get isRework => reworkCount > 0;
 

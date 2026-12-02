@@ -1,7 +1,7 @@
 name: gilam_yuvish
 description: "Abror | Mobile — gilam yuvish buyurtmalarini boshqarish tizimi."
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.6.2
@@ -28,6 +28,8 @@ dependencies:
   web: ^1.1.0
   # iPhone brauzerida matn tanlash belgilari shu shriftdan olinadi.
   cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  image_picker: ^1.2.0
 
 dev_dependencies:
   flutter_test:

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../layout/app_layout.dart';
@@ -5,16 +7,15 @@ import '../../layout/desktop_nav.dart';
 import '../../models/branch.dart';
 import '../../models/order.dart';
 import '../../models/staff_access.dart';
+import '../../models/staff_permission.dart';
 import '../../models/work_section.dart';
 import '../../services/order_service.dart';
+import '../../services/photo_service.dart';
 import '../../services/sound_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/driver_assignment.dart';
 import '../../utils/warehouse.dart';
-import '../../widgets/employee_app_bar_title.dart';
-import '../../widgets/no_access_view.dart';
 import '../../widgets/offline_banner.dart';
-import '../../widgets/section_menu_action.dart';
 import '../../widgets/stream_error_view.dart';
 import '../admin/admin_destinations.dart' show nazoratDestination;
 import '../dashboard/dashboard_screen.dart';
@@ -23,13 +24,14 @@ import '../dispatch/dispatch_screen.dart';
 import '../new_order/yangi_screen.dart';
 import '../packaging/packaging_screen.dart';
 import '../wash/wash_screen.dart';
+import 'staff_home_screen.dart';
 
 /// Bitta filialning ish maydoni: pastki navigatsiya + bo'limlar.
 ///
-/// Boshqaruvchida birinchi bo'lim - "Asosiy" (filialning to'liq
-/// statistikasi), keyin to'rtta ish bo'limi. Xodimda faqat ish bo'limlari;
-/// vakolati yo'q bo'limda "Sizda vakolat yo'q" turadi va o'sha bo'limning
-/// ma'lumoti umuman ko'rsatilmaydi.
+/// Birinchi bo'lim - "Asosiy": boshqaruvchida filialning to'liq
+/// statistikasi, xodimda - o'zining faoliyati, qo'lidagi pul va daromadi.
+/// Keyin ish bo'limlari. Xodimga faqat vakolati bor bo'limlar ko'rinadi -
+/// boshqa bo'limlarning ma'lumoti umuman ochilmaydi.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -80,14 +82,18 @@ class _HomeShellState extends State<HomeShell> {
 
   bool get _isAdmin => widget.access.isAdmin;
 
+  static final _workTabs = [
+    _Tab('Yangi', WorkSection.yangi.icon, section: WorkSection.yangi),
+    _Tab('Yuvish', WorkSection.yuvish.icon, section: WorkSection.yuvish),
+    _Tab('Qadoqlash', WorkSection.qadoqlash.icon,
+        section: WorkSection.qadoqlash),
+    _Tab('Yetgazma', WorkSection.yetgazma.icon, section: WorkSection.yetgazma),
+  ];
+
   List<_Tab> get _tabs => [
-        if (_isAdmin) const _Tab('Asosiy', Icons.space_dashboard_rounded),
-        _Tab('Yangi', WorkSection.yangi.icon, section: WorkSection.yangi),
-        _Tab('Yuvish', WorkSection.yuvish.icon, section: WorkSection.yuvish),
-        _Tab('Qadoqlash', WorkSection.qadoqlash.icon,
-            section: WorkSection.qadoqlash),
-        _Tab('Yetgazma', WorkSection.yetgazma.icon,
-            section: WorkSection.yetgazma),
+        const _Tab('Asosiy', Icons.space_dashboard_rounded),
+        for (final tab in _workTabs)
+          if (_isAdmin || widget.access.has(tab.section!)) tab,
         // Nazorat faqat vakolati bor xodimda ko'rinadi. Boshqaruvchi uni
         // bosh sahifadan ochadi - pastki menyu 5 bo'limdan oshmaydi.
         if (!_isAdmin && widget.access.has(WorkSection.nazorat))
@@ -95,27 +101,30 @@ class _HomeShellState extends State<HomeShell> {
               section: WorkSection.nazorat),
       ];
 
-  /// Xodim ochilganda birinchi vakolatli bo'limida turadi - "Sizda
-  /// vakolat yo'q" sahifasida emas.
-  late int _index = _initialIndex();
+  /// Hamma "Asosiy" dan boshlaydi.
+  int _index = 0;
 
-  int _initialIndex() {
-    final tabs = _tabs;
-    for (var i = 0; i < tabs.length; i++) {
-      final section = tabs[i].section;
-      if (section == null || widget.access.has(section)) return i;
+  Timer? _photoCleanup;
+
+  @override
+  void initState() {
+    super.initState();
+    // 3 oydan eski xizmat rasmlarini ImageKit'dan o'chirish - telefon
+    // ilovasida, kuniga ko'pi bilan bir marta (qarang: PhotoService).
+    // Ilova ochilishini sekinlashtirmasligi uchun biroz kechiktiriladi.
+    if (widget.access.can(StaffPermission.photos)) {
+      _photoCleanup = Timer(const Duration(seconds: 20), () {
+        PhotoService().cleanupIfDue();
+      });
     }
-    return 0;
   }
 
   @override
   void dispose() {
+    _photoCleanup?.cancel();
     DesktopNav.instance.unbind(this);
     super.dispose();
   }
-
-  bool _canOpen(_Tab tab) =>
-      tab.section == null ? _isAdmin : widget.access.has(tab.section!);
 
   void _retryOrdersStream() {
     setState(() {
@@ -203,6 +212,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget _screenFor(_Tab tab, List<Order> orders) {
     final section = tab.section;
     if (section == null) {
+      if (!_isAdmin) {
+        return StaffHomeScreen(
+          currentUserId: widget.currentUserId,
+          currentUserName: widget.currentUserName,
+          access: widget.access,
+        );
+      }
       return DashboardScreen(
         orders: orders,
         branch: widget.branch,
@@ -210,14 +226,6 @@ class _HomeShellState extends State<HomeShell> {
         onSelectBranch: widget.onSelectBranch,
         currentUserId: widget.currentUserId,
         currentUserName: widget.currentUserName,
-      );
-    }
-    if (!widget.access.has(section)) {
-      return _LockedSection(
-        tab: tab,
-        currentUserId: widget.currentUserId,
-        currentUserName: widget.currentUserName,
-        access: widget.access,
       );
     }
     switch (section) {
@@ -322,6 +330,10 @@ class _HomeShellState extends State<HomeShell> {
                     border: Border(top: BorderSide(color: context.colorBorder)),
                   ),
                   child: NavigationBar(
+                    // 5 tadan ko'p bo'lim bo'lsa nomlar sig'masdi.
+                    labelBehavior: tabs.length > 5
+                        ? NavigationDestinationLabelBehavior.onlyShowSelected
+                        : null,
                     selectedIndex: index,
                     onDestinationSelected: (i) => setState(() => _index = i),
                     destinations: [
@@ -329,9 +341,7 @@ class _HomeShellState extends State<HomeShell> {
                         NavigationDestination(
                           icon: _NavBadge(
                             count: _badgeFor(tab, orders),
-                            icon: _canOpen(tab)
-                                ? tab.icon
-                                : Icons.lock_outline_rounded,
+                            icon: tab.icon,
                           ),
                           label: tab.label,
                         ),
@@ -340,44 +350,6 @@ class _HomeShellState extends State<HomeShell> {
                 ),
         );
       },
-    );
-  }
-}
-
-/// Vakolati yo'q bo'lim. Menyu (sozlamalar, chiqish) baribir ochiq turadi.
-class _LockedSection extends StatelessWidget {
-  const _LockedSection({
-    required this.tab,
-    required this.currentUserId,
-    required this.currentUserName,
-    required this.access,
-  });
-
-  final _Tab tab;
-  final String currentUserId;
-  final String currentUserName;
-  final StaffAccess access;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: EmployeeAppBarTitle(
-          title: tab.label,
-          employeeName: currentUserName,
-          access: access,
-          icon: tab.icon,
-          color: AppColors.statusWarehouse,
-        ),
-        actions: [
-          SectionMenuAction(
-            currentUserId: currentUserId,
-            currentUserName: currentUserName,
-            access: access,
-          ),
-        ],
-      ),
-      body: NoAccessView(sectionLabel: tab.section?.label ?? tab.label),
     );
   }
 }

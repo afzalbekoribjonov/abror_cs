@@ -2,11 +2,13 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/cash.dart';
+import '../models/finance.dart';
 import '../utils/delivery_stats.dart' show cashPaymentLabel;
 import '../utils/firebase_map.dart';
 import '../utils/money.dart';
 import '../utils/offline_write.dart';
 import 'db_paths.dart';
+import 'finance_service.dart';
 import 'workspace.dart';
 
 /// Xodimlar qo'lidagi pul va uni kassaga topshirish.
@@ -20,7 +22,7 @@ import 'workspace.dart';
 /// Topshirish:
 ///  1. xodim "Kassaga topshirish" so'rovini yuboradi (kutilmoqda);
 ///  2. boshqaruvchi pulni olib, tasdiqlaydi - shu lahzada summa xodim
-///     hisobidan ayiriladi;
+///     hisobidan ayiriladi va asosiy kassaga qo'shiladi;
 ///  3. yoki rad etadi - hisob o'zgarmaydi.
 /// Boshqaruvchi so'rovsiz ham to'g'ridan-to'g'ri qabul qilib olishi mumkin.
 ///
@@ -162,6 +164,15 @@ class CashService {
       '$base/handovers/${handover.id}/decidedBy': adminId,
       '$base/handovers/${handover.id}/decidedByName': adminName,
       ..._withdraw(handover.employeeId, handover.cash, handover.card),
+      ..._toKassa(
+        employeeId: handover.employeeId,
+        employeeName: handover.employeeName,
+        cash: handover.cash,
+        card: handover.card,
+        adminId: adminId,
+        adminName: adminName,
+        refId: handover.id,
+      ),
     }));
   }
 
@@ -207,8 +218,41 @@ class CashService {
         'decidedByName': adminName,
       },
       ..._withdraw(employeeId, cash, card),
+      ..._toKassa(
+        employeeId: employeeId,
+        employeeName: employeeName,
+        cash: cash,
+        card: card,
+        adminId: adminId,
+        adminName: adminName,
+        refId: key,
+      ),
     }));
   }
+
+  /// Qabul qilingan pul asosiy kassaga qo'shiladi - xodim hisobidan
+  /// ayirish bilan bitta yozuvda.
+  Map<String, Object?> _toKassa({
+    required String employeeId,
+    required String employeeName,
+    required double cash,
+    required double card,
+    required String adminId,
+    required String adminName,
+    required String refId,
+  }) =>
+      FinanceService.kassaUpdates(
+        db: _db,
+        branchId: _branchId,
+        type: KassaLogType.handover,
+        cash: cash,
+        card: card,
+        byId: adminId,
+        byName: adminName,
+        employeeId: employeeId,
+        employeeName: employeeName,
+        refId: refId,
+      );
 
   Map<String, Object?> _withdraw(String employeeId, double cash, double card) {
     final base = '${_branch.path}/cashbox/$employeeId';

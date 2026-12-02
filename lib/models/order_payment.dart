@@ -14,6 +14,7 @@ class OrderPayment {
     required this.byName,
     this.kind = PaymentKind.advance,
     this.toCashbox = false,
+    this.toKassa = false,
   });
 
   factory OrderPayment.fromMap(String key, Map<dynamic, dynamic> map) {
@@ -26,6 +27,7 @@ class OrderPayment {
       byName: map['byName'] as String? ?? '',
       kind: PaymentKind.fromKey(map['kind'] as String?),
       toCashbox: map['toCashbox'] == true,
+      toKassa: map['toKassa'] == true,
     );
   }
 
@@ -46,6 +48,10 @@ class OrderPayment {
   /// tushgan. Boshqaruvchi olgan pul to'g'ridan-to'g'ri kassada.
   final bool toCashbox;
 
+  /// Pulni boshqaruvchi olgan va u asosiy kassaga qo'shilgan. To'lov
+  /// o'chirilsa kassadan ham ayiriladi.
+  final bool toKassa;
+
   Map<String, Object?> toMap() => {
         'amount': amount,
         'method': method,
@@ -54,6 +60,7 @@ class OrderPayment {
         'byName': byName,
         'kind': kind.key,
         if (toCashbox) 'toCashbox': true,
+        if (toKassa) 'toKassa': true,
       };
 }
 

@@ -7,9 +7,9 @@ import '../../utils/wash_stats.dart' show WorkStage;
 import '../cash/cash_screen.dart';
 import '../customers/customer_history_screen.dart';
 import '../dispatch/dispatch_screen.dart';
+import '../salary/salary_screen.dart';
 import '../settings/settings_screen.dart';
 import '../staff/drivers_screen.dart';
-import '../staff/payroll_screen.dart';
 import '../staff/workers_screen.dart';
 import 'admin_credentials_screen.dart';
 import 'branches_screen.dart';
@@ -183,10 +183,11 @@ final adminGroups = <AdminGroup>[
     AdminDestination(
       id: 'payroll',
       title: 'Maosh',
-      subtitle: 'Ishbay narxlari va dastavchi ulushi',
+      subtitle: 'Oylik, avans, bonus va ishbay narxlari',
       icon: Icons.workspace_premium_rounded,
       color: AppColors.success,
-      builder: (_) => const PayrollScreen(),
+      builder: (u) =>
+          SalaryScreen(currentUserId: u.id, currentUserName: u.name),
     ),
   ]),
   AdminGroup('Buyurtmalar', [
